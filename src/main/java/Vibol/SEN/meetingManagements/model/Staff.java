@@ -40,11 +40,31 @@ public class Staff {
     @Column(name = "skill", length = 150)
     private String skill;
 
+    @Size(max = 255, message = "Certifications cannot exceed 255 characters")
+    @Column(name = "certifications", length = 255)
+    private String certifications;
+
+    @Column(name = "certification_expiry")
+    private java.time.LocalDate certificationExpiry;
+
+    @Column(name = "max_weekly_hours")
+    @Builder.Default
+    private Integer maxWeeklyHours = 40;
+
+    @Size(max = 120)
+    @Column(name = "shift_pattern", length = 120)
+    @Builder.Default
+    private String shiftPattern = "08:00-17:00 Mon-Fri";
+
     @NotNull(message = "Availability status is required")
     @Enumerated(EnumType.STRING)
     @Column(name = "availability_status", nullable = false, length = 30)
     @Builder.Default
     private StaffAvailability availabilityStatus = StaffAvailability.AVAILABLE;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "user_id")
+    private User user;
 
     @JsonIgnore
     @OneToMany(mappedBy = "staff", fetch = FetchType.LAZY)

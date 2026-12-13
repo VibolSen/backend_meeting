@@ -13,6 +13,8 @@ import Vibol.SEN.meetingManagements.model.enums.UserStatus;
 import Vibol.SEN.meetingManagements.repository.DepartmentRepository;
 import Vibol.SEN.meetingManagements.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -197,6 +199,30 @@ public class UserService {
     }
 
     public UserDTO mapToDTO(User user) {
+        return mapToDTO(user, canViewPrivateFields(user));
+    }
+
+    @Transactional(readOnly = true)
+    public UserDTO getUserByIdForSelf(Long id) {
+        User user = userRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("User not found with ID: " + id));
+        return mapToDTO(user, true);
+    }
+
+    private boolean canViewPrivateFields(User targetUser) {
+        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+        if (auth == null || !auth.isAuthenticated() || "anonymousUser".equals(auth.getPrincipal())) {
+            return false;
+        }
+        boolean isAdmin = auth.getAuthorities().stream()
+                .anyMatch(a -> "ROLE_ADMIN".equals(a.getAuthority()));
+        if (isAdmin) {
+            return true;
+        }
+        return targetUser.getEmail() != null && targetUser.getEmail().equalsIgnoreCase(auth.getName());
+    }
+
+    private UserDTO mapToDTO(User user, boolean includePrivateFields) {
         return UserDTO.builder()
                 .userId(user.getUserId())
                 .name(user.getName())
@@ -211,10 +237,13 @@ public class UserService {
                 .updatedAt(user.getUpdatedAt())
                 .departmentId(user.getDepartment() != null ? user.getDepartment().getDepartmentId() : null)
                 .departmentName(user.getDepartment() != null ? user.getDepartment().getName() : null)
-                .telegramChatId(user.getTelegramChatId())
+                .telegramChatId(includePrivateFields ? user.getTelegramChatId() : null)
                 .telegramUsername(user.getTelegramUsername())
                 .telegramReminderMinutes(user.getTelegramReminderMinutes() != null ? user.getTelegramReminderMinutes() : 10)
                 .telegramNotificationsEnabled(user.getTelegramNotificationsEnabled() != null ? user.getTelegramNotificationsEnabled() : true)
+                .preferredLanguage(user.getPreferredLanguage() != null ? user.getPreferredLanguage() : "en")
+                .twoFactorEnabled(Boolean.TRUE.equals(user.getTwoFactorEnabled()))
+                .ssoProvider(user.getSsoProvider() != null ? user.getSsoProvider() : "LOCAL")
                 .build();
     }
 }

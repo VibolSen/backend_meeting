@@ -89,13 +89,15 @@ public class MeetingReminderScheduler {
                 log.info("Dispatching {}m pre-meeting reminder for meeting [{}] to user [{}] (Chat ID: {})",
                         leadMinutes, meeting.getTitle(), user.getEmail(), user.getTelegramChatId());
 
-                // 1. Dispatch custom Telegram Markdown alert
+                // 1. Dispatch custom Telegram Markdown alert (respecting user language)
+                String lang = user.getPreferredLanguage() != null ? user.getPreferredLanguage() : "en";
                 telegramService.sendDirectNotification(
                         user.getTelegramChatId(),
                         NotificationType.REMINDER,
                         meeting,
                         leadMinutes,
-                        null
+                        null,
+                        lang
                 );
 
                 // 2. Record in database to ensure deduplication and in-app alert visibility

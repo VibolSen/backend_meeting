@@ -36,6 +36,9 @@ public class NotificationTemplate {
     @Column(name = "content", nullable = false, columnDefinition = "TEXT")
     private String content;
 
+    @Column(name = "content_km", columnDefinition = "TEXT")
+    private String contentKm;
+
     @Column(name = "is_customized")
     @Builder.Default
     private Boolean isCustomized = false;

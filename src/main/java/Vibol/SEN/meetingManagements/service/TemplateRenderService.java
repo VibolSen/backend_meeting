@@ -23,10 +23,25 @@ public class TemplateRenderService {
     private static final DateTimeFormatter DATE_TIME_FORMATTER = DateTimeFormatter.ofPattern("MMM dd, yyyy • hh:mm a");
 
     public String renderTemplate(NotificationType type, Map<String, String> variables) {
+        return renderTemplate(type, variables, "en");
+    }
+
+    public String renderTemplate(NotificationType type, Map<String, String> variables, String language) {
+        boolean isKhmer = "km".equalsIgnoreCase(language);
         String templateContent = templateRepository.findByType(type)
-                .map(t -> t != null ? t.getContent() : null)
+                .map(t -> {
+                    if (t == null) return null;
+                    if (isKhmer && t.getContentKm() != null && !t.getContentKm().trim().isEmpty()) {
+                        return t.getContentKm();
+                    }
+                    return t.getContent();
+                })
                 .filter(content -> content != null && !content.trim().isEmpty())
-                .orElseGet(() -> getDefaultTemplate(type));
+                .orElseGet(() -> isKhmer ? getDefaultTemplateKm(type) : getDefaultTemplate(type));
+
+        if (isKhmer && templateRepository.findByType(type).map(t -> t.getContentKm() == null || t.getContentKm().isBlank()).orElse(false)) {
+            templateContent = getDefaultTemplateKm(type);
+        }
 
         String rendered = templateContent;
         for (Map.Entry<String, String> entry : variables.entrySet()) {
@@ -132,6 +147,51 @@ public class TemplateRenderService {
                         "🏢 *Room:* {room}\n" +
                         "🕒 *Time:* {startTime} – {endTime}\n" +
                         "👤 *Organizer:* {organizer}";
+        }
+    }
+
+    public String getDefaultTemplateKm(NotificationType type) {
+        switch (type) {
+            case REMINDER:
+                return "⏰ *ការរំលឹកកិច្ចប្រជុំជិតមកដល់ (ចាប់ផ្តើមក្នុង {leadMinutes} នាទី)*\n\n" +
+                        "📌 *កិច្ចប្រជុំ:* {title}\n" +
+                        "🏢 *បន្ទប់:* {room}\n" +
+                        "🕒 *ម៉ោង:* {startTime} – {endTime}\n" +
+                        "👤 *អ្នករៀបចំ:* {organizer}\n" +
+                        "📋 *គោលបំណង:* {purpose}\n" +
+                        "👥 *អ្នកចូលរួម:* {attendees}\n" +
+                        "📦 *សម្ភារៈ:* {materials}\n\n" +
+                        "⚠️ *សូមអញ្ជើញទៅកាន់បន្ទប់ប្រជុំឥឡូវនេះ។*";
+            case CONFIRMATION:
+                return "📅 *កិច្ចប្រជុំថ្មីត្រូវបានកក់*\n\n" +
+                        "📌 *កិច្ចប្រជុំ:* {title}\n" +
+                        "🏢 *បន្ទប់:* {room}\n" +
+                        "🕒 *ម៉ោង:* {startTime} – {endTime}\n" +
+                        "👤 *អ្នករៀបចំ:* {organizer}\n" +
+                        "📋 *គោលបំណង:* {purpose}\n" +
+                        "👥 *អ្នកចូលរួម:* {attendees}\n" +
+                        "📊 *ស្ថានភាព:* បានបញ្ជាក់";
+            case CHANGE:
+                return "✅ *កិច្ចប្រជុំត្រូវបានអនុម័ត និងកែសម្រួល*\n\n" +
+                        "📌 *កិច្ចប្រជុំ:* {title}\n" +
+                        "🏢 *បន្ទប់:* {room}\n" +
+                        "🕒 *ម៉ោង:* {startTime} – {endTime}\n" +
+                        "👤 *អ្នករៀបចំ:* {organizer}\n" +
+                        "📋 *គោលបំណង:* {purpose}\n" +
+                        "📊 *ស្ថានភាព:* បានអនុម័តដោយអ្នកគ្រប់គ្រង";
+            case CANCELLATION:
+                return "❌ *កិច្ចប្រជុំត្រូវបានលុបចោល*\n\n" +
+                        "📌 *កិច្ចប្រជុំ:* {title}\n" +
+                        "🏢 *បន្ទប់:* {room} (បានបញ្ចេញ)\n" +
+                        "🕒 *ម៉ោងដើម:* {startTime}\n" +
+                        "📝 *មូលហេតុ:* {reason}\n" +
+                        "📦 *សម្ភារៈ:* សម្ភារៈបានប្រគល់ទៅស្តុកវិញ";
+            default:
+                return "🔔 *ការជូនដំណឹងកិច្ចប្រជុំ*\n\n" +
+                        "📌 *កិច្ចប្រជុំ:* {title}\n" +
+                        "🏢 *បន្ទប់:* {room}\n" +
+                        "🕒 *ម៉ោង:* {startTime} – {endTime}\n" +
+                        "👤 *អ្នករៀបចំ:* {organizer}";
         }
     }
 }

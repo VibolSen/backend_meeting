@@ -12,4 +12,6 @@ public class TemplateUpdateRequest {
 
     @NotBlank(message = "Template content cannot be empty")
     private String content;
+
+    private String contentKm;
 }

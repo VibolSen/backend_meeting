@@ -45,6 +45,16 @@ public class ActionItemController {
         return ResponseEntity.ok(actionItemService.updateStatus(itemId, status));
     }
 
+    @GetMapping("/actions/overdue")
+    public ResponseEntity<List<ActionItemDTO>> getOverdueActionItems() {
+        return ResponseEntity.ok(actionItemService.getOverdueItems());
+    }
+
+    @PostMapping("/meetings/{meetingId}/actions/carry-over")
+    public ResponseEntity<List<ActionItemDTO>> carryOverActionItems(@PathVariable Long meetingId) {
+        return ResponseEntity.ok(actionItemService.carryOverFromPreviousInSeries(meetingId));
+    }
+
     @DeleteMapping("/actions/{itemId}")
     public ResponseEntity<Void> deleteActionItem(@PathVariable Long itemId) {
         actionItemService.deleteActionItem(itemId);

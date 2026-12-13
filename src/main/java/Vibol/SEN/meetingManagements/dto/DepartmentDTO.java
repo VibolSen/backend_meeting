@@ -20,4 +20,6 @@ public class DepartmentDTO {
     private String description;
 
     private Integer memberCount;
+    private Double monthlyHourQuota;
+    private Double monthlyBudgetQuota;
 }

@@ -13,6 +13,7 @@ import org.springframework.web.client.RestClient;
 
 import java.net.URI;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
 @Service
@@ -210,12 +211,84 @@ public class TelegramService {
         }
     }
 
+    public void sendMessageWithInlineKeyboard(String chatId, String message, List<List<Map<String, String>>> inlineKeyboard) {
+        if (!isConfigured() || chatId == null || chatId.trim().isEmpty() || message == null || message.trim().isEmpty()) {
+            return;
+        }
+        String token = getBotToken();
+        try {
+            String url = "https://api.telegram.org/bot" + token + "/sendMessage";
+            Map<String, Object> payload = new HashMap<>();
+            payload.put("chat_id", chatId.trim());
+            payload.put("text", message);
+            payload.put("parse_mode", "Markdown");
+            if (inlineKeyboard != null && !inlineKeyboard.isEmpty()) {
+                payload.put("reply_markup", Map.of("inline_keyboard", inlineKeyboard));
+            }
+            restClient.post()
+                    .uri(URI.create(url))
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .body(payload)
+                    .retrieve()
+                    .toBodilessEntity();
+        } catch (Exception e) {
+            log.warn("Failed to dispatch interactive Telegram message to chat [{}]: {}", chatId, e.getMessage());
+            sendMessage(chatId, message);
+        }
+    }
+
+    public void answerCallbackQuery(String callbackQueryId, String text) {
+        if (!isConfigured() || callbackQueryId == null || callbackQueryId.isBlank()) return;
+        try {
+            String url = "https://api.telegram.org/bot" + getBotToken() + "/answerCallbackQuery";
+            Map<String, Object> payload = new HashMap<>();
+            payload.put("callback_query_id", callbackQueryId);
+            if (text != null && !text.isBlank()) payload.put("text", text);
+            restClient.post()
+                    .uri(URI.create(url))
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .body(payload)
+                    .retrieve()
+                    .toBodilessEntity();
+        } catch (Exception e) {
+            log.warn("Failed to answer callback query {}: {}", callbackQueryId, e.getMessage());
+        }
+    }
+
+    public Map<String, Object> registerWebhook(String webhookUrl) {
+        String token = getBotToken();
+        if (token == null || token.isBlank()) {
+            return Map.of("ok", false, "description", "Bot token is not configured.");
+        }
+        try {
+            String url = "https://api.telegram.org/bot" + token + "/setWebhook";
+            @SuppressWarnings("unchecked")
+            Map<String, Object> response = restClient.post()
+                    .uri(URI.create(url))
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .body(Map.of("url", webhookUrl.trim()))
+                    .retrieve()
+                    .body(Map.class);
+            return response != null ? response : Map.of("ok", false, "description", "Empty response from Telegram");
+        } catch (Exception e) {
+            return Map.of("ok", false, "description", e.getMessage() != null ? e.getMessage() : "Webhook registration failed");
+        }
+    }
+
+    public String getWebhookUrl() {
+        return systemSettingService.getString("notification.telegram_webhook_url", "");
+    }
+
     public boolean sendDirectNotification(String chatId, NotificationType type, Meeting meeting, Integer leadMinutes, String reason) {
+        return sendDirectNotification(chatId, type, meeting, leadMinutes, reason, "en");
+    }
+
+    public boolean sendDirectNotification(String chatId, NotificationType type, Meeting meeting, Integer leadMinutes, String reason, String language) {
         if (!isConfigured() || chatId == null || chatId.trim().isEmpty()) {
             return false;
         }
         Map<String, String> variables = templateRenderService.buildVariables(meeting, leadMinutes, reason);
-        String text = templateRenderService.renderTemplate(type, variables);
+        String text = templateRenderService.renderTemplate(type, variables, language);
         sendMessage(chatId, text);
         return true;
     }

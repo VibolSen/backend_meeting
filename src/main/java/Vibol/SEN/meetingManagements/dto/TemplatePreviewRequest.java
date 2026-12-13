@@ -13,5 +13,6 @@ import java.util.Map;
 public class TemplatePreviewRequest {
     private NotificationType type;
     private String content;
+    private String language;
     private Map<String, String> sampleVariables;
 }

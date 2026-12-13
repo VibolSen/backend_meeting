@@ -10,6 +10,7 @@ import Vibol.SEN.meetingManagements.service.UserService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.web.bind.annotation.*;
@@ -27,21 +28,45 @@ public class AuthController {
     @PostMapping("/login")
     public ResponseEntity<AuthResponse> login(@Valid @RequestBody LoginRequest request) {
         User user = userRepository.findByEmail(request.getEmail().trim().toLowerCase())
-                .orElseThrow(() -> new BadRequestException("Invalid email or password"));
+                .orElseThrow(() -> new BadCredentialsException("Invalid email or password"));
 
         if (user.getPassword() == null || !passwordEncoder.matches(request.getPassword(), user.getPassword())) {
-            throw new BadRequestException("Invalid email or password");
+            throw new BadCredentialsException("Invalid email or password");
         }
 
         if (user.getStatus() == Vibol.SEN.meetingManagements.model.enums.UserStatus.SUSPENDED) {
             throw new BadRequestException("This account has been suspended. Please contact your system administrator.");
         }
 
-        String token = tokenProvider.generateToken(user.getUserId(), user.getEmail(), user.getRole());
-        UserDTO userDTO = userService.getUserById(user.getUserId());
+        int tokenVersion = user.getTokenVersion() != null ? user.getTokenVersion() : 0;
+        String token = tokenProvider.generateToken(user.getUserId(), user.getEmail(), user.getRole(), tokenVersion);
+        UserDTO userDTO = userService.getUserByIdForSelf(user.getUserId());
 
         return ResponseEntity.ok(AuthResponse.builder()
                 .token(token)
+                .tokenType("Bearer")
+                .user(userDTO)
+                .build());
+    }
+
+    @PostMapping("/revoke-sessions")
+    public ResponseEntity<AuthResponse> revokeOtherSessions(Authentication authentication) {
+        if (authentication == null || !authentication.isAuthenticated()) {
+            throw new BadRequestException("User is not authenticated");
+        }
+
+        User user = userRepository.findByEmail(authentication.getName())
+                .orElseThrow(() -> new ResourceNotFoundException("User not found with email: " + authentication.getName()));
+
+        int nextVersion = (user.getTokenVersion() != null ? user.getTokenVersion() : 0) + 1;
+        user.setTokenVersion(nextVersion);
+        userRepository.save(user);
+
+        String freshToken = tokenProvider.generateToken(user.getUserId(), user.getEmail(), user.getRole(), nextVersion);
+        UserDTO userDTO = userService.getUserById(user.getUserId());
+
+        return ResponseEntity.ok(AuthResponse.builder()
+                .token(freshToken)
                 .tokenType("Bearer")
                 .user(userDTO)
                 .build());
@@ -62,6 +87,24 @@ public class AuthController {
         User user = userRepository.findByEmail(email)
                 .orElseThrow(() -> new ResourceNotFoundException("User not found with email: " + email));
 
+        return ResponseEntity.ok(userService.getUserById(user.getUserId()));
+    }
+
+    @PatchMapping("/language")
+    public ResponseEntity<UserDTO> updateLanguage(
+            @RequestBody java.util.Map<String, String> body,
+            Authentication authentication) {
+        if (authentication == null || !authentication.isAuthenticated()) {
+            throw new BadRequestException("User is not authenticated");
+        }
+        String lang = body != null ? body.getOrDefault("language", "en").trim().toLowerCase() : "en";
+        if (!"en".equals(lang) && !"km".equals(lang)) {
+            lang = "en";
+        }
+        User user = userRepository.findByEmail(authentication.getName())
+                .orElseThrow(() -> new ResourceNotFoundException("User not found"));
+        user.setPreferredLanguage(lang);
+        userRepository.save(user);
         return ResponseEntity.ok(userService.getUserById(user.getUserId()));
     }
 }

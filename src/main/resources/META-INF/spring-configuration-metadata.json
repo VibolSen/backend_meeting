@@ -1,0 +1,16 @@
+{
+  "properties": [
+    {
+      "name": "app.cors.allowed-origins",
+      "type": "java.lang.String",
+      "description": "Comma-separated list of allowed CORS origin URLs.",
+      "defaultValue": "http://localhost:3000,http://127.0.0.1:3000"
+    },
+    {
+      "name": "app.upload.dir",
+      "type": "java.lang.String",
+      "description": "Directory path for uploaded meeting attachments.",
+      "defaultValue": "uploads"
+    }
+  ]
+}

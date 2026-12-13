@@ -69,14 +69,41 @@ public class MeetingController {
         return new ResponseEntity<>(recurringMeetingService.createRecurringSeries(request), HttpStatus.CREATED);
     }
 
+    @GetMapping("/recurring/{seriesId}")
+    public ResponseEntity<List<MeetingResponse>> getRecurringSeries(@PathVariable Long seriesId) {
+        return ResponseEntity.ok(recurringMeetingService.getSeriesMeetings(seriesId));
+    }
+
+    @PatchMapping("/recurring/{seriesId}/cancel")
+    public ResponseEntity<List<MeetingResponse>> cancelRecurringSeries(
+            @PathVariable Long seriesId,
+            @RequestParam(defaultValue = "true") boolean futureOnly,
+            @RequestParam(required = false) String reason) {
+        return ResponseEntity.ok(recurringMeetingService.cancelRecurringSeries(seriesId, futureOnly, reason));
+    }
+
     @PutMapping("/{id}")
     public ResponseEntity<MeetingResponse> updateMeeting(@PathVariable Long id, @Valid @RequestBody MeetingUpdateRequest request) {
         return ResponseEntity.ok(meetingService.updateMeeting(id, request));
     }
 
     @PatchMapping("/{id}/approve")
-    public ResponseEntity<MeetingResponse> approveMeeting(@PathVariable Long id) {
-        return ResponseEntity.ok(meetingService.approveMeeting(id));
+    public ResponseEntity<MeetingResponse> approveMeeting(
+            @PathVariable Long id,
+            @RequestParam(required = false) String comments) {
+        return ResponseEntity.ok(meetingService.approveMeeting(id, comments));
+    }
+
+    @PatchMapping("/{id}/reject")
+    public ResponseEntity<MeetingResponse> rejectMeeting(
+            @PathVariable Long id,
+            @RequestParam(required = false) String comments) {
+        return ResponseEntity.ok(meetingService.rejectMeeting(id, comments));
+    }
+
+    @GetMapping("/{id}/approvals")
+    public ResponseEntity<List<Vibol.SEN.meetingManagements.dto.ApprovalResponse>> getMeetingApprovals(@PathVariable Long id) {
+        return ResponseEntity.ok(meetingService.getApprovalHistory(id));
     }
 
     @PatchMapping("/{id}/cancel")

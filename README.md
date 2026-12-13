@@ -4,6 +4,23 @@ A high-performance, centralized Spring Boot REST API service engineered to manag
 
 ---
 
+## 🔗 Frontend Companion Repository
+
+This backend service is paired with the companion Next.js web application located in:
+👉 **[`frontend_meeting/`](file:///d:/Project/Meeting%20Managements/frontend_meeting/README.md)**
+
+- **Framework**: Next.js 16 (App Router), React 19, Tailwind CSS v4, TypeScript
+- **URL**: `http://localhost:3000`
+- **Features**: Role-tailored workspaces for Admins, Organizers, and Employees, 6-step Booking Wizard, Master Timeline Gantt visualizer, and wall-mounted digital signage kiosks (`/room-display/[id]`).
+- **Quick Start**:
+  ```bash
+  cd ../frontend_meeting
+  npm install
+  npm run dev
+  ```
+
+---
+
 ## 🚀 Key Features & Enterprise Capabilities
 
 ### 1. Real-Time Zero-Conflict Engine
@@ -261,7 +278,7 @@ spring.mail.properties.mail.smtp.starttls.enable=true
 - **MySQL 8.0+** running locally on port `3306`.
 
 ### Running the Application
-From the `meetingManagements` directory:
+From the `backend_meeting` directory:
 
 ```powershell
 # Windows

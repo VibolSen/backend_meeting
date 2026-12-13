@@ -3,6 +3,7 @@ package Vibol.SEN.meetingManagements.config;
 import Vibol.SEN.meetingManagements.security.JwtAuthenticationFilter;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
@@ -30,6 +31,9 @@ import java.util.List;
 public class SecurityConfig {
 
     private final JwtAuthenticationFilter jwtAuthenticationFilter;
+
+    @Value("${app.cors.allowed-origins:http://localhost:3000,http://127.0.0.1:3000}")
+    private String allowedOriginsConfig;
 
     @Bean
     public PasswordEncoder passwordEncoder() {
@@ -62,20 +66,32 @@ public class SecurityConfig {
                 .authorizeHttpRequests(auth -> auth
                         // Public endpoints
                         .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
-                        .requestMatchers("/api/auth/login", "/api/system/**", "/api/rooms/*/display-status", "/api/rooms/*/kiosk", "/api/rooms/*/display-status/**").permitAll()
-                        .requestMatchers("/actuator/**", "/error").permitAll()
+                        .requestMatchers("/api/auth/login", "/api/auth/register", "/api/telegram/webhook", "/api/calendar-sync/feed/**", "/api/rooms/*/display-status", "/api/rooms/*/kiosk", "/api/rooms/*/display-status/**").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/system/info", "/api/system/settings").permitAll()
+                        .requestMatchers("/actuator/health", "/actuator/health/**", "/error").permitAll()
+
+                        // Role-Based Endpoints: Meeting booking and room issue reporting allowed for EMPLOYEE, ORGANIZER, SUPPORT_STAFF, ADMIN (and KIOSK for doorway tablets)
+                        // NOTE: Must be declared BEFORE POST /api/rooms/** (ADMIN-only) so /api/rooms/*/issues is reachable!
+                        .requestMatchers(HttpMethod.POST, "/api/meetings", "/api/rooms/*/issues").hasAnyRole("EMPLOYEE", "ORGANIZER", "SUPPORT_STAFF", "ADMIN", "KIOSK")
+                        .requestMatchers(HttpMethod.POST, "/api/meetings/**").hasAnyRole("EMPLOYEE", "ORGANIZER", "SUPPORT_STAFF", "ADMIN")
+                        .requestMatchers(HttpMethod.POST, "/api/staff/shifts").hasAnyRole("ADMIN", "SUPPORT_STAFF")
+                        .requestMatchers(HttpMethod.DELETE, "/api/staff/shifts/**").hasAnyRole("ADMIN", "SUPPORT_STAFF")
+                        .requestMatchers(HttpMethod.PUT, "/api/meetings/**").hasAnyRole("EMPLOYEE", "ORGANIZER", "ADMIN")
+                        .requestMatchers(HttpMethod.PATCH, "/api/meetings/*/check-in", "/api/meetings/*/end-early").hasAnyRole("EMPLOYEE", "ORGANIZER", "SUPPORT_STAFF", "ADMIN", "KIOSK")
+                        .requestMatchers(HttpMethod.PATCH, "/api/meetings/*/cancel", "/api/meetings/recurring/*/cancel", "/api/meetings/*/attendee/*/rsvp", "/api/operations/housekeeping/*/status").hasAnyRole("EMPLOYEE", "ORGANIZER", "SUPPORT_STAFF", "ADMIN")
+                        .requestMatchers(HttpMethod.PATCH, "/api/operations/catering/*/status").hasAnyRole("ADMIN", "SUPPORT_STAFF")
 
                         // Role-Based Endpoints: Admin Only operations
-                        .requestMatchers(HttpMethod.POST, "/api/rooms/**", "/api/materials/**", "/api/staff/**", "/api/users/**", "/api/departments/**", "/api/telegram/templates/**", "/api/telegram/validate-token").hasRole("ADMIN")
+                        .requestMatchers("/actuator/**").hasRole("ADMIN")
+                        .requestMatchers("/api/analytics/**", "/api/audit-logs/**", "/api/developer/**").hasRole("ADMIN")
+                        .requestMatchers(HttpMethod.POST, "/api/notifications/digest/run", "/api/notifications/escalations/run", "/api/operations/vendors/**", "/api/governance/policy-rules/**", "/api/privacy/retention-purge").hasRole("ADMIN")
+                        .requestMatchers(HttpMethod.PUT, "/api/operations/vendors/**", "/api/security/sso-config").hasRole("ADMIN")
+                        .requestMatchers(HttpMethod.DELETE, "/api/operations/vendors/**", "/api/governance/policy-rules/**").hasRole("ADMIN")
+                        .requestMatchers(HttpMethod.POST, "/api/rooms/**", "/api/materials/**", "/api/staff/**", "/api/users/**", "/api/departments/**", "/api/telegram/templates/**", "/api/telegram/validate-token", "/api/telegram/test").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.PUT, "/api/rooms/**", "/api/materials/**", "/api/staff/**", "/api/users/**", "/api/departments/**", "/api/telegram/templates/**", "/api/telegram/config").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.GET, "/api/telegram/config").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.DELETE, "/api/rooms/**", "/api/materials/**", "/api/staff/**", "/api/users/**", "/api/departments/**").hasRole("ADMIN")
-                        .requestMatchers(HttpMethod.PATCH, "/api/meetings/*/approve", "/api/users/**", "/api/issues/*/status").hasRole("ADMIN")
-
-                        // Role-Based Endpoints: Meeting booking and operations allowed for EMPLOYEE, ORGANIZER, and ADMIN
-                        .requestMatchers(HttpMethod.POST, "/api/meetings/**", "/api/rooms/*/issues").hasAnyRole("EMPLOYEE", "ORGANIZER", "ADMIN")
-                        .requestMatchers(HttpMethod.PUT, "/api/meetings/**").hasAnyRole("EMPLOYEE", "ORGANIZER", "ADMIN")
-                        .requestMatchers(HttpMethod.PATCH, "/api/meetings/*/cancel", "/api/meetings/*/check-in", "/api/meetings/*/end-early", "/api/meetings/*/attendee/*/rsvp").hasAnyRole("EMPLOYEE", "ORGANIZER", "ADMIN")
+                        .requestMatchers(HttpMethod.PATCH, "/api/meetings/*/approve", "/api/meetings/*/reject", "/api/users/**", "/api/issues/*/status").hasRole("ADMIN")
 
                         // All other API endpoints require authentication
                         .requestMatchers("/api/**").authenticated()
@@ -89,7 +105,11 @@ public class SecurityConfig {
     @Bean
     public CorsConfigurationSource corsConfigurationSource() {
         CorsConfiguration configuration = new CorsConfiguration();
-        configuration.setAllowedOrigins(Arrays.asList("http://localhost:3000", "http://127.0.0.1:3000"));
+        List<String> origins = Arrays.stream(allowedOriginsConfig.split(","))
+                .map(s -> s != null ? s.trim() : "")
+                .filter(s -> !s.isEmpty())
+                .toList();
+        configuration.setAllowedOrigins(origins);
         configuration.setAllowedMethods(Arrays.asList("GET", "POST", "PUT", "DELETE", "PATCH", "OPTIONS"));
         configuration.setAllowedHeaders(List.of("*"));
         configuration.setExposedHeaders(Arrays.asList("Authorization", "Content-Type"));

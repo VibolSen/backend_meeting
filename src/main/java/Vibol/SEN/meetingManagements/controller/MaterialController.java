@@ -24,6 +24,11 @@ public class MaterialController {
         return ResponseEntity.ok(materialService.getAllMaterials());
     }
 
+    @GetMapping("/low-stock")
+    public ResponseEntity<List<MaterialResponse>> getLowStockMaterials() {
+        return ResponseEntity.ok(materialService.getLowStockMaterials());
+    }
+
     @GetMapping("/{id}")
     public ResponseEntity<MaterialResponse> getMaterialById(@PathVariable Long id) {
         return ResponseEntity.ok(materialService.getMaterialById(id));

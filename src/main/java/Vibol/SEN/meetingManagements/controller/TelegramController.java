@@ -8,6 +8,7 @@ import Vibol.SEN.meetingManagements.model.enums.NotificationType;
 import Vibol.SEN.meetingManagements.repository.NotificationTemplateRepository;
 import Vibol.SEN.meetingManagements.service.AuditLogService;
 import Vibol.SEN.meetingManagements.service.SystemSettingService;
+import Vibol.SEN.meetingManagements.service.TelegramBotCommandService;
 import Vibol.SEN.meetingManagements.service.TelegramService;
 import Vibol.SEN.meetingManagements.service.TemplateRenderService;
 import Vibol.SEN.meetingManagements.service.UserService;
@@ -29,6 +30,7 @@ import java.util.*;
 public class TelegramController {
 
     private final TelegramService telegramService;
+    private final TelegramBotCommandService telegramBotCommandService;
     private final TemplateRenderService templateRenderService;
     private final NotificationTemplateRepository templateRepository;
     private final UserService userService;
@@ -36,11 +38,13 @@ public class TelegramController {
     private final AuditLogService auditLogService;
 
     @GetMapping("/status")
-    public ResponseEntity<TelegramStatusResponse> getStatus() {
+    public ResponseEntity<TelegramStatusResponse> getStatus(Authentication authentication) {
+        boolean isAdmin = authentication != null && authentication.getAuthorities().stream()
+                .anyMatch(a -> "ROLE_ADMIN".equals(a.getAuthority()));
         return ResponseEntity.ok(TelegramStatusResponse.builder()
                 .botEnabled(telegramService.isBotEnabled())
                 .botUsername(telegramService.getBotUsername())
-                .defaultChatId(telegramService.getDefaultChatId())
+                .defaultChatId(isAdmin ? telegramService.getDefaultChatId() : "")
                 .defaultReminderMinutes(telegramService.getDefaultReminderMinutes())
                 .botLink("https://t.me/" + telegramService.getBotUsername())
                 .build());
@@ -62,6 +66,38 @@ public class TelegramController {
                 .defaultReminderMinutes(telegramService.getDefaultReminderMinutes())
                 .botLink("https://t.me/" + telegramService.getBotUsername())
                 .build());
+    }
+
+    @PostMapping("/webhook")
+    public ResponseEntity<Map<String, Object>> receiveWebhook(@RequestBody Map<String, Object> update) {
+        return ResponseEntity.ok(telegramBotCommandService.processWebhookUpdate(update));
+    }
+
+    @PostMapping("/webhook/simulate")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<Map<String, Object>> simulateCommand(@RequestBody Map<String, String> request) {
+        String chatId = request.getOrDefault("chatId", telegramService.getDefaultChatId());
+        String commandText = request.getOrDefault("text", "/help");
+        Map<String, Object> fakeUpdate = Map.of(
+                "message", Map.of(
+                        "chat", Map.of("id", chatId),
+                        "text", commandText
+                )
+        );
+        return ResponseEntity.ok(telegramBotCommandService.processWebhookUpdate(fakeUpdate));
+    }
+
+    @PostMapping("/set-webhook")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<Map<String, Object>> setWebhook(
+            @RequestBody Map<String, String> request,
+            Authentication authentication) {
+        String webhookUrl = request.getOrDefault("webhookUrl", "").trim();
+        String author = authentication != null ? authentication.getName() : "ADMIN";
+        if (!webhookUrl.isEmpty()) {
+            systemSettingService.updateSetting("notification.telegram_webhook_url", webhookUrl, author);
+        }
+        return ResponseEntity.ok(telegramService.registerWebhook(webhookUrl));
     }
 
     @PutMapping("/config")
@@ -120,6 +156,7 @@ public class TelegramController {
     }
 
     @PostMapping("/test")
+    @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<Map<String, Object>> sendTestMessage(@RequestBody(required = false) TelegramTestRequest request) {
         String targetChatId = (request != null && request.getChatId() != null && !request.getChatId().isBlank())
                 ? request.getChatId().trim()
@@ -151,6 +188,7 @@ public class TelegramController {
                         .type(t.getType())
                         .name(t.getName())
                         .content(t.getContent())
+                        .contentKm(t.getContentKm() != null && !t.getContentKm().isBlank() ? t.getContentKm() : templateRenderService.getDefaultTemplateKm(type))
                         .isCustomized(t.getIsCustomized())
                         .updatedAt(t.getUpdatedAt())
                         .build());
@@ -159,6 +197,7 @@ public class TelegramController {
                         .type(type)
                         .name(getFriendlyName(type))
                         .content(templateRenderService.getDefaultTemplate(type))
+                        .contentKm(templateRenderService.getDefaultTemplateKm(type))
                         .isCustomized(false)
                         .updatedAt(LocalDateTime.now())
                         .build());
@@ -181,6 +220,9 @@ public class TelegramController {
                         .build());
 
         template.setContent(request.getContent().trim());
+        if (request.getContentKm() != null) {
+            template.setContentKm(request.getContentKm().trim());
+        }
         template.setIsCustomized(true);
         NotificationTemplate saved = templateRepository.save(template);
 
@@ -189,6 +231,7 @@ public class TelegramController {
                 .type(saved.getType())
                 .name(saved.getName())
                 .content(saved.getContent())
+                .contentKm(saved.getContentKm() != null && !saved.getContentKm().isBlank() ? saved.getContentKm() : templateRenderService.getDefaultTemplateKm(type))
                 .isCustomized(saved.getIsCustomized())
                 .updatedAt(saved.getUpdatedAt())
                 .build());
@@ -198,6 +241,7 @@ public class TelegramController {
     @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<NotificationTemplateDTO> resetTemplate(@PathVariable NotificationType type) {
         String defaultContent = templateRenderService.getDefaultTemplate(type);
+        String defaultContentKm = templateRenderService.getDefaultTemplateKm(type);
 
         NotificationTemplate template = templateRepository.findByType(type)
                 .orElseGet(() -> NotificationTemplate.builder()
@@ -206,6 +250,7 @@ public class TelegramController {
                         .build());
 
         template.setContent(defaultContent);
+        template.setContentKm(defaultContentKm);
         template.setIsCustomized(false);
         NotificationTemplate saved = templateRepository.save(template);
 
@@ -214,6 +259,7 @@ public class TelegramController {
                 .type(saved.getType())
                 .name(saved.getName())
                 .content(saved.getContent())
+                .contentKm(saved.getContentKm())
                 .isCustomized(saved.getIsCustomized())
                 .updatedAt(saved.getUpdatedAt())
                 .build());
@@ -237,9 +283,12 @@ public class TelegramController {
             sampleVars.putAll(request.getSampleVariables());
         }
 
+        boolean isKm = "km".equalsIgnoreCase(request.getLanguage());
         String rawContent = request.getContent() != null && !request.getContent().isBlank()
                 ? request.getContent()
-                : (request.getType() != null ? templateRenderService.getDefaultTemplate(request.getType()) : "");
+                : (request.getType() != null
+                        ? (isKm ? templateRenderService.getDefaultTemplateKm(request.getType()) : templateRenderService.getDefaultTemplate(request.getType()))
+                        : "");
 
         String rendered = rawContent;
         for (Map.Entry<String, String> entry : sampleVars.entrySet()) {
@@ -255,7 +304,19 @@ public class TelegramController {
     @PutMapping("/users/{userId}/settings")
     public ResponseEntity<UserDTO> updateUserTelegramSettings(
             @PathVariable Long userId,
-            @Valid @RequestBody TelegramSettingsRequest request) {
+            @Valid @RequestBody TelegramSettingsRequest request,
+            Authentication authentication) {
+        if (authentication == null || !authentication.isAuthenticated()) {
+            throw new org.springframework.security.access.AccessDeniedException("Authentication required");
+        }
+        boolean isAdmin = authentication.getAuthorities().stream()
+                .anyMatch(a -> "ROLE_ADMIN".equals(a.getAuthority()));
+        if (!isAdmin) {
+            UserDTO target = userService.getUserById(userId);
+            if (target.getEmail() == null || !target.getEmail().equalsIgnoreCase(authentication.getName())) {
+                throw new org.springframework.security.access.AccessDeniedException("You can only update your own Telegram settings.");
+            }
+        }
         UserDTO updated = userService.updateTelegramSettings(userId, request);
         return ResponseEntity.ok(updated);
     }

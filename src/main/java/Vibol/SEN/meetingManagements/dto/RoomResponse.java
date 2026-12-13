@@ -14,4 +14,11 @@ public class RoomResponse {
     private String location;
     private Integer capacity;
     private RoomStatus status;
+    private String siteName;
+    private String timezone;
+    private Double hourlyRate;
+    private Boolean wheelchairAccessible;
+    private Boolean hearingLoop;
+    private Boolean brailleSignage;
+    private Boolean stepFreeAccess;
 }

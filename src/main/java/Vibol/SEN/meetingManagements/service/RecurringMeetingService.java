@@ -43,6 +43,37 @@ public class RecurringMeetingService {
     private final MeetingService meetingService;
 
     @Transactional(readOnly = true)
+    public List<MeetingResponse> getSeriesMeetings(Long seriesId) {
+        if (!recurringSeriesRepository.existsById(seriesId)) {
+            throw new ResourceNotFoundException("Recurring series not found with ID: " + seriesId);
+        }
+        return meetingRepository.findByRecurringSeries_SeriesIdOrderByStartTimeAsc(seriesId).stream()
+                .map(meetingService::mapToResponse)
+                .collect(Collectors.toList());
+    }
+
+    public List<MeetingResponse> cancelRecurringSeries(Long seriesId, boolean futureOnly, String reason) {
+        if (!recurringSeriesRepository.existsById(seriesId)) {
+            throw new ResourceNotFoundException("Recurring series not found with ID: " + seriesId);
+        }
+
+        LocalDateTime now = LocalDateTime.now();
+        List<Meeting> occurrences = meetingRepository.findByRecurringSeries_SeriesIdOrderByStartTimeAsc(seriesId);
+        List<MeetingResponse> cancelledList = new ArrayList<>();
+
+        for (Meeting m : occurrences) {
+            if (m.getStatus() == MeetingStatus.CANCELLED || m.getStatus() == MeetingStatus.COMPLETED) {
+                continue;
+            }
+            if (futureOnly && m.getStartTime().isBefore(now)) {
+                continue;
+            }
+            cancelledList.add(meetingService.cancelMeeting(m.getMeetingId(), reason));
+        }
+        return cancelledList;
+    }
+
+    @Transactional(readOnly = true)
     public RecurringPreviewResponse previewRecurrence(RecurringMeetingRequest request) {
         Room room = roomRepository.findById(request.getRoomId())
                 .orElseThrow(() -> new ResourceNotFoundException("Room not found with ID: " + request.getRoomId()));
@@ -52,11 +83,13 @@ public class RecurringMeetingService {
         int clearCount = 0;
         int conflictCount = 0;
 
+        int bufferMin = Math.max(0, systemSettingService.getInt("scheduling.room_buffer_min", 5));
+
         for (LocalDateTime[] slot : instances) {
             LocalDateTime start = slot[0];
             LocalDateTime end = slot[1];
 
-            List<Meeting> conflicts = meetingRepository.findOverlappingMeetings(room.getRoomId(), start, end);
+            List<Meeting> conflicts = meetingRepository.findOverlappingMeetings(room.getRoomId(), start.minusMinutes(bufferMin), end.plusMinutes(bufferMin));
             boolean isAvailable = conflicts.isEmpty();
             String conflictReason = isAvailable ? null : "Occupied by: '" + conflicts.get(0).getTitle() + "'";
 
@@ -86,8 +119,22 @@ public class RecurringMeetingService {
         Room room = roomRepository.findById(request.getRoomId())
                 .orElseThrow(() -> new ResourceNotFoundException("Room not found with ID: " + request.getRoomId()));
 
-        User organizer = userRepository.findById(request.getOrganizerId())
-                .orElseThrow(() -> new ResourceNotFoundException("Organizer not found with ID: " + request.getOrganizerId()));
+        org.springframework.security.core.Authentication auth = org.springframework.security.core.context.SecurityContextHolder.getContext().getAuthentication();
+        User authenticatedUser = (auth != null && auth.isAuthenticated() && !"anonymousUser".equals(auth.getPrincipal()))
+                ? userRepository.findByEmail(auth.getName()).orElse(null)
+                : null;
+        User organizer;
+        if (authenticatedUser != null && authenticatedUser.getRole() != Vibol.SEN.meetingManagements.model.enums.UserRole.ADMIN) {
+            organizer = authenticatedUser;
+        } else {
+            organizer = userRepository.findById(request.getOrganizerId())
+                    .orElseThrow(() -> new ResourceNotFoundException("Organizer not found with ID: " + request.getOrganizerId()));
+        }
+
+        if (request.getAttendeeIds() != null && request.getAttendeeIds().size() > room.getCapacity()) {
+            throw new BadRequestException("Number of attendees (" + request.getAttendeeIds().size()
+                    + ") exceeds room '" + room.getName() + "' capacity (" + room.getCapacity() + ").");
+        }
 
         List<LocalDateTime[]> occurrences = generateOccurrenceWindows(request);
         if (occurrences.isEmpty()) {
@@ -114,11 +161,13 @@ public class RecurringMeetingService {
                 ? AttendeeResponseStatus.ACCEPTED
                 : AttendeeResponseStatus.PENDING;
 
+        int bufferMin = Math.max(0, systemSettingService.getInt("scheduling.room_buffer_min", 5));
+
         for (LocalDateTime[] slot : occurrences) {
             LocalDateTime start = slot[0];
             LocalDateTime end = slot[1];
 
-            List<Meeting> conflicts = meetingRepository.findOverlappingMeetings(room.getRoomId(), start, end);
+            List<Meeting> conflicts = meetingRepository.findOverlappingMeetings(room.getRoomId(), start.minusMinutes(bufferMin), end.plusMinutes(bufferMin));
             if (!conflicts.isEmpty()) {
                 if (Boolean.TRUE.equals(request.getSkipConflictedDates())) {
                     log.info("Skipping conflicting recurring slot: {} - {}", start, end);

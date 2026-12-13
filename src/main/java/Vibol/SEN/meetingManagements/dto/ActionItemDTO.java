@@ -1,6 +1,7 @@
 package Vibol.SEN.meetingManagements.dto;
 
 import Vibol.SEN.meetingManagements.model.enums.ActionItemStatus;
+import Vibol.SEN.meetingManagements.model.enums.TaskType;
 import lombok.*;
 
 import java.time.LocalDate;
@@ -16,6 +17,9 @@ public class ActionItemDTO {
     private Long meetingId;
     private String meetingTitle;
     private UserDTO assignee;
+    private Long staffId;
+    private String staffName;
+    private TaskType taskType;
     private String taskDescription;
     private LocalDate dueDate;
     private ActionItemStatus status;

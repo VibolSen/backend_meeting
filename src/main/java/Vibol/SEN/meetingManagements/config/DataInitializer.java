@@ -22,6 +22,7 @@ public class DataInitializer implements CommandLineRunner {
     private final StaffRepository staffRepository;
     private final AuditLogRepository auditLogRepository;
     private final NotificationTemplateRepository notificationTemplateRepository;
+    private final MeetingTemplateRepository meetingTemplateRepository;
     private final Vibol.SEN.meetingManagements.service.TemplateRenderService templateRenderService;
     private final org.springframework.security.crypto.password.PasswordEncoder passwordEncoder;
 
@@ -34,6 +35,7 @@ public class DataInitializer implements CommandLineRunner {
         seedStaff();
         seedAuditLogs();
         seedNotificationTemplates();
+        seedMeetingTemplates();
         log.info("Initial database seeding check completed.");
     }
 
@@ -92,7 +94,20 @@ public class DataInitializer implements CommandLineRunner {
                 }
         );
 
-        if (userRepository.count() <= 1) {
+        // Ensure default Support Staff account exists
+        userRepository.findByEmail("support@meeting.com").orElseGet(() -> {
+            User supportUser = userRepository.save(User.builder()
+                    .name("John Miller")
+                    .email("support@meeting.com")
+                    .password(passwordEncoder.encode("Support@2020"))
+                    .role(UserRole.SUPPORT_STAFF)
+                    .department(itDept)
+                    .build());
+            log.info("Default Support Staff user (support@meeting.com) seeded.");
+            return supportUser;
+        });
+
+        if (userRepository.count() <= 2) {
             userRepository.saveAll(List.of(
                     User.builder()
                             .name("Meeting Organizer")
@@ -202,6 +217,20 @@ public class DataInitializer implements CommandLineRunner {
             ));
             log.info("Default support staff seeded.");
         }
+
+        // Link default Support Staff user to John Miller if not yet linked
+        userRepository.findByEmail("support@meeting.com").ifPresent(supportUser -> {
+            if (staffRepository.findByUser_UserId(supportUser.getUserId()).isEmpty()) {
+                staffRepository.findAll().stream()
+                        .filter(s -> "John Miller".equalsIgnoreCase(s.getName()) && s.getUser() == null)
+                        .findFirst()
+                        .ifPresent(s -> {
+                            s.setUser(supportUser);
+                            staffRepository.save(s);
+                            log.info("Linked Staff 'John Miller' to user support@meeting.com");
+                        });
+            }
+        });
     }
 
     private void seedAuditLogs() {
@@ -306,6 +335,41 @@ public class DataInitializer implements CommandLineRunner {
                             .build()
             ));
             log.info("Default Telegram notification templates seeded.");
+        }
+    }
+
+    private void seedMeetingTemplates() {
+        if (meetingTemplateRepository.count() == 0) {
+            meetingTemplateRepository.saveAll(List.of(
+                    MeetingTemplate.builder()
+                            .name("Weekly Team Standup")
+                            .description("Fast 30-minute operational sync covering blockers, milestones, and sprint goals.")
+                            .defaultPurpose("Review weekly progress, unblock dependencies, and align on top priorities.")
+                            .defaultDurationMinutes(30)
+                            .minCapacity(6)
+                            .defaultAgendaItems("Wins & Highlights (5m)\nCurrent Blockers (15m)\nNext Week Commitments (10m)")
+                            .defaultMaterialNames("Interactive Digital Whiteboard")
+                            .build(),
+                    MeetingTemplate.builder()
+                            .name("Executive Board Review")
+                            .description("Formal 60-minute boardroom review with AV equipment and full stakeholder briefing.")
+                            .defaultPurpose("Quarterly KPI review, strategic roadmap alignment, and budget approvals.")
+                            .defaultDurationMinutes(60)
+                            .minCapacity(12)
+                            .defaultAgendaItems("Executive Summary (10m)\nFinancial & KPI Review (25m)\nStrategic Decisions & Next Steps (25m)")
+                            .defaultMaterialNames("4K Laser Projector,Coffee & Refreshment Package")
+                            .build(),
+                    MeetingTemplate.builder()
+                            .name("Candidate Interview")
+                            .description("Structured 45-minute interview session in a quiet huddle or conference room.")
+                            .defaultPurpose("Evaluate technical skills, team fit, and candidate Q&A.")
+                            .defaultDurationMinutes(45)
+                            .minCapacity(4)
+                            .defaultAgendaItems("Introductions & Role Overview (5m)\nTechnical & Scenario Discussion (30m)\nCandidate Questions (10m)")
+                            .defaultMaterialNames("Interactive Digital Whiteboard")
+                            .build()
+            ));
+            log.info("Default meeting templates seeded.");
         }
     }
 }

@@ -29,6 +29,7 @@ public class SystemSettingService {
     public void init() {
         initDefaultSettingsIfEmpty();
         ensureTelegramSettingsExist();
+        ensureBookingPolicySettingsExist();
         reloadCache();
     }
 
@@ -139,6 +140,23 @@ public class SystemSettingService {
     public void initDefaultSettingsIfEmpty() {
         if (systemSettingRepository.count() == 0) {
             seedDefaultSettings("SYSTEM_INIT");
+        }
+    }
+
+    public void ensureBookingPolicySettingsExist() {
+        if (!systemSettingRepository.existsById("booking.no_show_auto_release_minutes")) {
+            SystemSetting s = SystemSetting.builder()
+                    .settingKey("booking.no_show_auto_release_minutes")
+                    .settingValue("15")
+                    .category(SettingCategory.BOOKING_POLICY)
+                    .dataType(SettingDataType.NUMBER)
+                    .displayName("No-Show Auto-Release Grace Period (Minutes)")
+                    .description("Automatically cancels confirmed meetings and releases the room if no check-in occurs within this many minutes after start time (0 disables auto-release).")
+                    .isPublic(true)
+                    .updatedBy("SYSTEM_INIT")
+                    .build();
+            systemSettingRepository.save(s);
+            log.info("Initialized missing booking policy setting [booking.no_show_auto_release_minutes]");
         }
     }
 
@@ -284,6 +302,16 @@ public class SystemSettingService {
                         .dataType(SettingDataType.NUMBER)
                         .displayName("Maximum Advance Booking Horizon (Days)")
                         .description("Prevents scheduling reservations beyond this number of days into the future.")
+                        .isPublic(true)
+                        .updatedBy(author)
+                        .build(),
+                SystemSetting.builder()
+                        .settingKey("booking.no_show_auto_release_minutes")
+                        .settingValue("15")
+                        .category(SettingCategory.BOOKING_POLICY)
+                        .dataType(SettingDataType.NUMBER)
+                        .displayName("No-Show Auto-Release Grace Period (Minutes)")
+                        .description("Automatically cancels confirmed meetings and releases the room if no check-in occurs within this many minutes after start time (0 disables auto-release).")
                         .isPublic(true)
                         .updatedBy(author)
                         .build(),

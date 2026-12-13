@@ -35,6 +35,11 @@ public class MeetingCreateRequest {
     @NotNull(message = "End time is required")
     private LocalDateTime endTime;
 
+    private Boolean isHybrid;
+    private String videoProvider;
+    private String meetingLink;
+    private Boolean isPrivate;
+
     @Builder.Default
     private List<Long> attendeeIds = new ArrayList<>();
 

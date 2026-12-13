@@ -27,8 +27,17 @@ public class UserController {
     }
 
     @GetMapping("/{id}")
-    public ResponseEntity<UserDTO> getUserById(@PathVariable Long id) {
-        return ResponseEntity.ok(userService.getUserById(id));
+    public ResponseEntity<UserDTO> getUserById(@PathVariable Long id, org.springframework.security.core.Authentication authentication) {
+        UserDTO dto = userService.getUserById(id);
+        if (authentication != null && authentication.isAuthenticated()) {
+            boolean isAdmin = authentication.getAuthorities().stream()
+                    .anyMatch(a -> "ROLE_ADMIN".equals(a.getAuthority()));
+            boolean isSelf = dto.getEmail() != null && dto.getEmail().equalsIgnoreCase(authentication.getName());
+            if (!isAdmin && !isSelf) {
+                dto.setTelegramChatId(null);
+            }
+        }
+        return ResponseEntity.ok(dto);
     }
 
     @GetMapping("/role/{role}")

@@ -5,9 +5,11 @@ import Vibol.SEN.meetingManagements.dto.RoomRequest;
 import Vibol.SEN.meetingManagements.dto.RoomResponse;
 import Vibol.SEN.meetingManagements.exception.BadRequestException;
 import Vibol.SEN.meetingManagements.exception.ResourceNotFoundException;
+import Vibol.SEN.meetingManagements.model.BlackoutDate;
 import Vibol.SEN.meetingManagements.model.Meeting;
 import Vibol.SEN.meetingManagements.model.Room;
 import Vibol.SEN.meetingManagements.model.enums.RoomStatus;
+import Vibol.SEN.meetingManagements.repository.BlackoutDateRepository;
 import Vibol.SEN.meetingManagements.repository.MeetingRepository;
 import Vibol.SEN.meetingManagements.repository.RoomRepository;
 import lombok.RequiredArgsConstructor;
@@ -25,6 +27,8 @@ public class RoomService {
 
     private final RoomRepository roomRepository;
     private final MeetingRepository meetingRepository;
+    private final BlackoutDateRepository blackoutDateRepository;
+    private final SystemSettingService systemSettingService;
 
     @Transactional(readOnly = true)
     public List<RoomResponse> getAllRooms() {
@@ -46,6 +50,13 @@ public class RoomService {
                 .location(request.getLocation())
                 .capacity(request.getCapacity())
                 .status(request.getStatus())
+                .siteName(request.getSiteName() != null && !request.getSiteName().isBlank() ? request.getSiteName().trim() : "HQ Campus")
+                .timezone(request.getTimezone() != null && !request.getTimezone().isBlank() ? request.getTimezone().trim() : "Asia/Phnom_Penh")
+                .hourlyRate(request.getHourlyRate() != null ? request.getHourlyRate() : 25.0)
+                .wheelchairAccessible(request.getWheelchairAccessible() != null ? request.getWheelchairAccessible() : true)
+                .hearingLoop(request.getHearingLoop() != null ? request.getHearingLoop() : false)
+                .brailleSignage(request.getBrailleSignage() != null ? request.getBrailleSignage() : false)
+                .stepFreeAccess(request.getStepFreeAccess() != null ? request.getStepFreeAccess() : true)
                 .build();
         Room saved = roomRepository.save(room);
         return mapToResponse(saved);
@@ -59,6 +70,17 @@ public class RoomService {
         room.setLocation(request.getLocation());
         room.setCapacity(request.getCapacity());
         room.setStatus(request.getStatus());
+        if (request.getSiteName() != null && !request.getSiteName().isBlank()) {
+            room.setSiteName(request.getSiteName().trim());
+        }
+        if (request.getTimezone() != null && !request.getTimezone().isBlank()) {
+            room.setTimezone(request.getTimezone().trim());
+        }
+        if (request.getHourlyRate() != null) room.setHourlyRate(request.getHourlyRate());
+        if (request.getWheelchairAccessible() != null) room.setWheelchairAccessible(request.getWheelchairAccessible());
+        if (request.getHearingLoop() != null) room.setHearingLoop(request.getHearingLoop());
+        if (request.getBrailleSignage() != null) room.setBrailleSignage(request.getBrailleSignage());
+        if (request.getStepFreeAccess() != null) room.setStepFreeAccess(request.getStepFreeAccess());
 
         Room updated = roomRepository.save(room);
         return mapToResponse(updated);
@@ -92,10 +114,27 @@ public class RoomService {
                     .build();
         }
 
-        List<Meeting> conflicts = meetingRepository.findOverlappingMeetings(roomId, start, end);
+        String siteName = room.getSiteName() != null ? room.getSiteName() : "HQ Campus";
+        if (blackoutDateRepository != null) {
+            List<BlackoutDate> blackouts = blackoutDateRepository.findOverlappingBlackouts(roomId, siteName, start, end);
+            if (!blackouts.isEmpty()) {
+                return RoomAvailabilityDTO.builder()
+                        .roomId(room.getRoomId())
+                        .name(room.getName())
+                        .location(room.getLocation())
+                        .capacity(room.getCapacity())
+                        .status(room.getStatus())
+                        .available(false)
+                        .conflictReason("Blackout period: " + blackouts.get(0).getTitle())
+                        .build();
+            }
+        }
+
+        int bufferMin = Math.max(0, systemSettingService.getInt("scheduling.room_buffer_min", 5));
+        List<Meeting> conflicts = meetingRepository.findOverlappingMeetings(roomId, start.minusMinutes(bufferMin), end.plusMinutes(bufferMin));
         boolean isAvailable = conflicts.isEmpty();
-        String conflictReason = isAvailable ? null : "Room is occupied by meeting: '" + conflicts.get(0).getTitle() + "'";
-        LocalDateTime nextAvailable = isAvailable ? null : conflicts.get(conflicts.size() - 1).getEndTime();
+        String conflictReason = isAvailable ? null : "Room is occupied by meeting: '" + conflicts.get(0).getTitle() + "'" + (bufferMin > 0 ? " (incl. " + bufferMin + "m buffer)" : "");
+        LocalDateTime nextAvailable = isAvailable ? null : conflicts.get(conflicts.size() - 1).getEndTime().plusMinutes(bufferMin);
 
         return RoomAvailabilityDTO.builder()
                 .roomId(room.getRoomId())
@@ -119,9 +158,28 @@ public class RoomService {
                 ? roomRepository.findByStatusAndCapacityGreaterThanEqual(RoomStatus.ACTIVE, minCapacity)
                 : roomRepository.findByStatus(RoomStatus.ACTIVE);
 
+        int bufferMin = Math.max(0, systemSettingService.getInt("scheduling.room_buffer_min", 5));
+        LocalDateTime bufferedStart = start.minusMinutes(bufferMin);
+        LocalDateTime bufferedEnd = end.plusMinutes(bufferMin);
+
         return activeRooms.stream()
                 .map(room -> {
-                    boolean hasConflict = meetingRepository.existsOverlappingMeeting(room.getRoomId(), start, end);
+                    String siteName = room.getSiteName() != null ? room.getSiteName() : "HQ Campus";
+                    if (blackoutDateRepository != null) {
+                        List<BlackoutDate> blackouts = blackoutDateRepository.findOverlappingBlackouts(room.getRoomId(), siteName, start, end);
+                        if (!blackouts.isEmpty()) {
+                            return RoomAvailabilityDTO.builder()
+                                    .roomId(room.getRoomId())
+                                    .name(room.getName())
+                                    .location(room.getLocation())
+                                    .capacity(room.getCapacity())
+                                    .status(room.getStatus())
+                                    .available(false)
+                                    .conflictReason("Blackout period: " + blackouts.get(0).getTitle())
+                                    .build();
+                        }
+                    }
+                    boolean hasConflict = meetingRepository.existsOverlappingMeeting(room.getRoomId(), bufferedStart, bufferedEnd);
                     return RoomAvailabilityDTO.builder()
                             .roomId(room.getRoomId())
                             .name(room.getName())
@@ -129,7 +187,7 @@ public class RoomService {
                             .capacity(room.getCapacity())
                             .status(room.getStatus())
                             .available(!hasConflict)
-                            .conflictReason(hasConflict ? "Already booked for selected time" : null)
+                            .conflictReason(hasConflict ? "Already booked for selected time" + (bufferMin > 0 ? " (incl. " + bufferMin + "m buffer)" : "") : null)
                             .build();
                 })
                 .collect(Collectors.toList());
@@ -142,6 +200,13 @@ public class RoomService {
                 .location(room.getLocation())
                 .capacity(room.getCapacity())
                 .status(room.getStatus())
+                .siteName(room.getSiteName() != null ? room.getSiteName() : "HQ Campus")
+                .timezone(room.getTimezone() != null ? room.getTimezone() : "Asia/Phnom_Penh")
+                .hourlyRate(room.getHourlyRate() != null ? room.getHourlyRate() : 25.0)
+                .wheelchairAccessible(Boolean.TRUE.equals(room.getWheelchairAccessible()))
+                .hearingLoop(Boolean.TRUE.equals(room.getHearingLoop()))
+                .brailleSignage(Boolean.TRUE.equals(room.getBrailleSignage()))
+                .stepFreeAccess(room.getStepFreeAccess() != null ? room.getStepFreeAccess() : true)
                 .build();
     }
 }

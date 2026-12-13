@@ -32,6 +32,7 @@ public class SystemSettingController {
     }
 
     @GetMapping("/category/{category}")
+    @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<List<SystemSettingResponse>> getByCategory(@PathVariable SettingCategory category) {
         return ResponseEntity.ok(systemSettingService.getSettingsByCategory(category));
     }

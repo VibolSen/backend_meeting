@@ -1,6 +1,7 @@
 package Vibol.SEN.meetingManagements.model;
 
 import Vibol.SEN.meetingManagements.model.enums.ActionItemStatus;
+import Vibol.SEN.meetingManagements.model.enums.TaskType;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import jakarta.persistence.*;
 import jakarta.validation.constraints.NotBlank;
@@ -34,6 +35,16 @@ public class ActionItem {
     @JoinColumn(name = "assignee_id")
     @JsonIgnoreProperties({"hibernateLazyInitializer", "handler", "password"})
     private User assignee;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "staff_id")
+    @JsonIgnoreProperties({"hibernateLazyInitializer", "handler", "meetingStaffList", "user"})
+    private Staff assignedStaff;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "task_type", length = 30)
+    @Builder.Default
+    private TaskType taskType = TaskType.ACTION_ITEM;
 
     @NotBlank(message = "Task description is required")
     @Column(name = "task_description", nullable = false, length = 500)

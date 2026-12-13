@@ -28,4 +28,7 @@ public class UserDTO {
     private String telegramUsername;
     private Integer telegramReminderMinutes;
     private Boolean telegramNotificationsEnabled;
+    private String preferredLanguage;
+    private Boolean twoFactorEnabled;
+    private String ssoProvider;
 }

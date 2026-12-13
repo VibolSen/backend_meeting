@@ -32,6 +32,14 @@ public class Department {
     @Column(name = "description", length = 255)
     private String description;
 
+    @Column(name = "monthly_hour_quota")
+    @Builder.Default
+    private Double monthlyHourQuota = 200.0;
+
+    @Column(name = "monthly_budget_quota")
+    @Builder.Default
+    private Double monthlyBudgetQuota = 5000.0;
+
     @JsonIgnore
     @OneToMany(mappedBy = "department", cascade = {CascadeType.PERSIST, CascadeType.MERGE}, fetch = FetchType.LAZY)
     @Builder.Default

@@ -9,6 +9,7 @@ import org.springframework.data.repository.query.Param;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Optional;
 
 public interface StaffRepository extends JpaRepository<Staff, Long> {
 
@@ -17,6 +18,10 @@ public interface StaffRepository extends JpaRepository<Staff, Long> {
     List<Staff> findByAvailabilityStatus(StaffAvailability availabilityStatus);
 
     List<Staff> findByRoleAndAvailabilityStatus(StaffRole role, StaffAvailability availabilityStatus);
+
+    Optional<Staff> findByUser_UserId(Long userId);
+
+    Optional<Staff> findByUser_Email(String email);
 
     /**
      * Finds staff members who are marked AVAILABLE and not currently assigned to another active meeting overlapping [startTime, endTime).
@@ -30,6 +35,17 @@ public interface StaffRepository extends JpaRepository<Staff, Long> {
            "   AND ms.meeting.endTime > :startTime" +
            ")")
     List<Staff> findAvailableStaffForTimeRange(
+            @Param("startTime") LocalDateTime startTime,
+            @Param("endTime") LocalDateTime endTime
+    );
+
+    @Query("SELECT COUNT(ms) > 0 FROM MeetingStaff ms " +
+           "WHERE ms.staff.staffId = :staffId " +
+           "AND ms.meeting.status != 'CANCELLED' " +
+           "AND ms.meeting.startTime < :endTime " +
+           "AND ms.meeting.endTime > :startTime")
+    boolean existsOverlappingStaffAssignment(
+            @Param("staffId") Long staffId,
             @Param("startTime") LocalDateTime startTime,
             @Param("endTime") LocalDateTime endTime
     );

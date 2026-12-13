@@ -41,6 +41,19 @@ public class Material {
     @Column(name = "quantity_available", nullable = false)
     private Integer quantityAvailable;
 
+    @Min(value = 0, message = "Low stock threshold cannot be negative")
+    @Column(name = "low_stock_threshold")
+    @Builder.Default
+    private Integer lowStockThreshold = 5;
+
+    @Column(name = "unit_cost")
+    @Builder.Default
+    private Double unitCost = 0.0;
+
+    @Size(max = 150)
+    @Column(name = "vendor_name", length = 150)
+    private String vendorName;
+
     @JsonIgnore
     @OneToMany(mappedBy = "material", fetch = FetchType.LAZY)
     @Builder.Default

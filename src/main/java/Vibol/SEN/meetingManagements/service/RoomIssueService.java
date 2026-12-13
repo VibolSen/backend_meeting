@@ -17,6 +17,8 @@ import Vibol.SEN.meetingManagements.repository.RoomRepository;
 import Vibol.SEN.meetingManagements.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -41,7 +43,26 @@ public class RoomIssueService {
                 .orElseThrow(() -> new ResourceNotFoundException("Room not found with ID: " + roomId));
 
         User reporter = null;
-        if (userId != null) {
+        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+        boolean isAuthenticatedUser = auth != null
+                && auth.isAuthenticated()
+                && !"anonymousUser".equals(auth.getPrincipal())
+                && auth.getAuthorities().stream().noneMatch(a -> "ROLE_KIOSK".equals(a.getAuthority()));
+        boolean isAdmin = isAuthenticatedUser && auth.getAuthorities().stream()
+                .anyMatch(a -> "ROLE_ADMIN".equals(a.getAuthority()));
+
+        if (isAdmin) {
+            if (userId != null) {
+                reporter = userRepository.findById(userId).orElse(null);
+            } else if (request.getReportedById() != null) {
+                reporter = userRepository.findById(request.getReportedById()).orElse(null);
+            }
+            if (reporter == null) {
+                reporter = userRepository.findByEmail(auth.getName()).orElse(null);
+            }
+        } else if (isAuthenticatedUser) {
+            reporter = userRepository.findByEmail(auth.getName()).orElse(null);
+        } else if (userId != null) {
             reporter = userRepository.findById(userId).orElse(null);
         } else if (request.getReportedById() != null) {
             reporter = userRepository.findById(request.getReportedById()).orElse(null);
@@ -103,6 +124,7 @@ public class RoomIssueService {
         return mapToDTO(saved);
     }
 
+    @Transactional(readOnly = true)
     public List<RoomIssueDTO> getIssuesForRoom(Long roomId) {
         return roomIssueRepository.findByRoom_RoomIdOrderByCreatedAtDesc(roomId)
                 .stream()
@@ -110,6 +132,7 @@ public class RoomIssueService {
                 .collect(Collectors.toList());
     }
 
+    @Transactional(readOnly = true)
     public List<RoomIssueDTO> getAllIssues() {
         return roomIssueRepository.findAllByOrderByCreatedAtDesc()
                 .stream()

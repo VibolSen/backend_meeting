@@ -13,4 +13,5 @@ public interface UserRepository extends JpaRepository<User, Long> {
     List<User> findByRole(UserRole role);
     List<User> findByDepartment_DepartmentId(Long departmentId);
     long countByDepartment_DepartmentId(Long departmentId);
+    Optional<User> findByTelegramChatId(String telegramChatId);
 }

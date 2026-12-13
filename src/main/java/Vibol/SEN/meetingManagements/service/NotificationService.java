@@ -5,11 +5,16 @@ import Vibol.SEN.meetingManagements.exception.ResourceNotFoundException;
 import Vibol.SEN.meetingManagements.model.Meeting;
 import Vibol.SEN.meetingManagements.model.Notification;
 import Vibol.SEN.meetingManagements.model.User;
+import Vibol.SEN.meetingManagements.model.enums.NotificationChannel;
 import Vibol.SEN.meetingManagements.model.enums.NotificationStatus;
 import Vibol.SEN.meetingManagements.model.enums.NotificationType;
 import Vibol.SEN.meetingManagements.repository.NotificationRepository;
+import Vibol.SEN.meetingManagements.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -24,13 +29,31 @@ import java.util.stream.Collectors;
 public class NotificationService {
 
     private final NotificationRepository notificationRepository;
+    private final UserRepository userRepository;
     private final TelegramService telegramService;
+
+    private void assertSelfOrAdmin(Long targetUserId) {
+        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+        if (auth == null || !auth.isAuthenticated() || "anonymousUser".equals(auth.getPrincipal())) {
+            return;
+        }
+        boolean isAdmin = auth.getAuthorities().stream()
+                .anyMatch(a -> "ROLE_ADMIN".equals(a.getAuthority()));
+        if (isAdmin) {
+            return;
+        }
+        User currentUser = userRepository.findByEmail(auth.getName()).orElse(null);
+        if (currentUser == null || !currentUser.getUserId().equals(targetUserId)) {
+            throw new AccessDeniedException("You can only access your own notifications.");
+        }
+    }
 
     public NotificationResponse createNotification(Meeting meeting, User recipient, NotificationType type, String message) {
         Notification notification = Notification.builder()
                 .meeting(meeting)
                 .recipient(recipient)
                 .type(type)
+                .channel(NotificationChannel.IN_APP)
                 .message(message)
                 .sentAt(LocalDateTime.now())
                 .status(NotificationStatus.SENT)
@@ -43,7 +66,8 @@ public class NotificationService {
         if (recipient != null && Boolean.TRUE.equals(recipient.getTelegramNotificationsEnabled())
                 && recipient.getTelegramChatId() != null && !recipient.getTelegramChatId().isBlank()) {
             Integer leadMinutes = recipient.getTelegramReminderMinutes() != null ? recipient.getTelegramReminderMinutes() : 10;
-            telegramService.sendDirectNotification(recipient.getTelegramChatId(), type, meeting, leadMinutes, message);
+            String lang = recipient.getPreferredLanguage() != null ? recipient.getPreferredLanguage() : "en";
+            telegramService.sendDirectNotification(recipient.getTelegramChatId(), type, meeting, leadMinutes, message, lang);
         }
 
         return mapToResponse(saved);
@@ -66,6 +90,7 @@ public class NotificationService {
 
     @Transactional(readOnly = true)
     public List<NotificationResponse> getUserNotifications(Long userId) {
+        assertSelfOrAdmin(userId);
         return notificationRepository.findByRecipient_UserIdOrderBySentAtDesc(userId).stream()
                 .map(this::mapToResponse)
                 .collect(Collectors.toList());
@@ -74,11 +99,15 @@ public class NotificationService {
     public void markNotificationStatus(Long notificationId, NotificationStatus status) {
         Notification notification = notificationRepository.findById(notificationId)
                 .orElseThrow(() -> new ResourceNotFoundException("Notification not found with ID: " + notificationId));
+        if (notification.getRecipient() != null) {
+            assertSelfOrAdmin(notification.getRecipient().getUserId());
+        }
         notification.setStatus(status);
         notificationRepository.save(notification);
     }
 
     public void markAllAsRead(Long userId) {
+        assertSelfOrAdmin(userId);
         List<Notification> unreadList = notificationRepository.findByRecipient_UserIdAndStatusNot(userId, NotificationStatus.READ);
         unreadList.forEach(n -> n.setStatus(NotificationStatus.READ));
         notificationRepository.saveAll(unreadList);
@@ -92,6 +121,7 @@ public class NotificationService {
                 .recipientId(notification.getRecipient() != null ? notification.getRecipient().getUserId() : null)
                 .recipientName(notification.getRecipient() != null ? notification.getRecipient().getName() : null)
                 .type(notification.getType())
+                .channel(notification.getChannel() != null ? notification.getChannel() : NotificationChannel.IN_APP)
                 .message(notification.getMessage())
                 .sentAt(notification.getSentAt())
                 .status(notification.getStatus())

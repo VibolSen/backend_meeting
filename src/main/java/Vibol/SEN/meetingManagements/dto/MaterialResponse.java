@@ -13,4 +13,8 @@ public class MaterialResponse {
     private String name;
     private MaterialType type;
     private Integer quantityAvailable;
+    private Integer lowStockThreshold;
+    private Double unitCost;
+    private String vendorName;
+    private Boolean lowStock;
 }

@@ -24,4 +24,13 @@ public class MaterialRequest {
     @NotNull(message = "Quantity available is required")
     @Min(value = 0, message = "Quantity available cannot be negative")
     private Integer quantityAvailable;
+
+    @Min(value = 0, message = "Low stock threshold cannot be negative")
+    private Integer lowStockThreshold;
+
+    @Min(value = 0, message = "Unit cost cannot be negative")
+    private Double unitCost;
+
+    @Size(max = 150)
+    private String vendorName;
 }

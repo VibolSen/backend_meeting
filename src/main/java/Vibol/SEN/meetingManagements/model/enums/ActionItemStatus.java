@@ -3,5 +3,7 @@ package Vibol.SEN.meetingManagements.model.enums;
 public enum ActionItemStatus {
     PENDING,
     IN_PROGRESS,
-    COMPLETED
+    BLOCKED,
+    COMPLETED,
+    SKIPPED
 }

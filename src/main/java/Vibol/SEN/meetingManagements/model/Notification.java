@@ -1,5 +1,6 @@
 package Vibol.SEN.meetingManagements.model;
 
+import Vibol.SEN.meetingManagements.model.enums.NotificationChannel;
 import Vibol.SEN.meetingManagements.model.enums.NotificationStatus;
 import Vibol.SEN.meetingManagements.model.enums.NotificationType;
 import jakarta.persistence.*;
@@ -43,6 +44,11 @@ public class Notification {
     @CreationTimestamp
     @Column(name = "sent_at")
     private LocalDateTime sentAt;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "channel", length = 30)
+    @Builder.Default
+    private NotificationChannel channel = NotificationChannel.IN_APP;
 
     @NotNull(message = "Notification status is required")
     @Enumerated(EnumType.STRING)

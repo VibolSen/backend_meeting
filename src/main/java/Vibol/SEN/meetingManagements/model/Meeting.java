@@ -71,6 +71,20 @@ public class Meeting {
     @Column(name = "checked_in_at")
     private LocalDateTime checkedInAt;
 
+    @Column(name = "is_hybrid")
+    @Builder.Default
+    private Boolean isHybrid = false;
+
+    @Column(name = "video_provider", length = 30)
+    private String videoProvider;
+
+    @Column(name = "meeting_link", length = 500)
+    private String meetingLink;
+
+    @Column(name = "is_private")
+    @Builder.Default
+    private Boolean isPrivate = false;
+
     @CreationTimestamp
     @Column(name = "created_at", updatable = false)
     private LocalDateTime createdAt;

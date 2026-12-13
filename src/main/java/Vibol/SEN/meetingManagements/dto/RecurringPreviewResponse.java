@@ -1,5 +1,6 @@
 package Vibol.SEN.meetingManagements.dto;
 
+import com.fasterxml.jackson.annotation.JsonProperty;
 import lombok.*;
 
 import java.time.LocalDateTime;
@@ -28,6 +29,7 @@ public class RecurringPreviewResponse {
     public static class RecurringSlotDTO {
         private LocalDateTime startTime;
         private LocalDateTime endTime;
+        @JsonProperty("isAvailable")
         private boolean isAvailable;
         private String conflictReason;
     }

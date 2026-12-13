@@ -13,6 +13,8 @@ public interface MeetingRepository extends JpaRepository<Meeting, Long> {
 
     List<Meeting> findByOrganizer_UserId(Long organizerId);
 
+    List<Meeting> findByRecurringSeries_SeriesIdOrderByStartTimeAsc(Long seriesId);
+
     List<Meeting> findByStatus(MeetingStatus status);
 
     List<Meeting> findByStartTimeBetween(LocalDateTime start, LocalDateTime end);

@@ -28,4 +28,16 @@ public class RoomRequest {
 
     @NotNull(message = "Room status is required")
     private RoomStatus status;
+
+    @Size(max = 100)
+    private String siteName;
+
+    @Size(max = 64)
+    private String timezone;
+
+    private Double hourlyRate;
+    private Boolean wheelchairAccessible;
+    private Boolean hearingLoop;
+    private Boolean brailleSignage;
+    private Boolean stepFreeAccess;
 }

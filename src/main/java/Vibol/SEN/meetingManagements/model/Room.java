@@ -46,6 +46,36 @@ public class Room {
     @Column(name = "status", nullable = false, length = 30)
     private RoomStatus status;
 
+    @Size(max = 100)
+    @Column(name = "site_name", length = 100)
+    @Builder.Default
+    private String siteName = "HQ Campus";
+
+    @Size(max = 64)
+    @Column(name = "timezone", length = 64)
+    @Builder.Default
+    private String timezone = "Asia/Phnom_Penh";
+
+    @Column(name = "hourly_rate")
+    @Builder.Default
+    private Double hourlyRate = 25.0;
+
+    @Column(name = "wheelchair_accessible")
+    @Builder.Default
+    private Boolean wheelchairAccessible = true;
+
+    @Column(name = "hearing_loop")
+    @Builder.Default
+    private Boolean hearingLoop = false;
+
+    @Column(name = "braille_signage")
+    @Builder.Default
+    private Boolean brailleSignage = false;
+
+    @Column(name = "step_free_access")
+    @Builder.Default
+    private Boolean stepFreeAccess = true;
+
     @JsonIgnore
     @OneToMany(mappedBy = "room", fetch = FetchType.LAZY)
     @Builder.Default

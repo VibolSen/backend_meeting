@@ -44,6 +44,8 @@ public class DepartmentService {
         Department department = Department.builder()
                 .name(cleanName)
                 .description(dto.getDescription() != null ? dto.getDescription().trim() : null)
+                .monthlyHourQuota(dto.getMonthlyHourQuota() != null ? dto.getMonthlyHourQuota() : 200.0)
+                .monthlyBudgetQuota(dto.getMonthlyBudgetQuota() != null ? dto.getMonthlyBudgetQuota() : 5000.0)
                 .build();
         Department saved = departmentRepository.save(department);
         return mapToDTO(saved);
@@ -63,6 +65,12 @@ public class DepartmentService {
         department.setName(cleanName);
         if (dto.getDescription() != null) {
             department.setDescription(dto.getDescription().trim());
+        }
+        if (dto.getMonthlyHourQuota() != null) {
+            department.setMonthlyHourQuota(dto.getMonthlyHourQuota());
+        }
+        if (dto.getMonthlyBudgetQuota() != null) {
+            department.setMonthlyBudgetQuota(dto.getMonthlyBudgetQuota());
         }
         Department updated = departmentRepository.save(department);
         return mapToDTO(updated);
@@ -89,6 +97,8 @@ public class DepartmentService {
                 .name(department.getName())
                 .description(department.getDescription())
                 .memberCount((int) count)
+                .monthlyHourQuota(department.getMonthlyHourQuota() != null ? department.getMonthlyHourQuota() : 200.0)
+                .monthlyBudgetQuota(department.getMonthlyBudgetQuota() != null ? department.getMonthlyBudgetQuota() : 5000.0)
                 .build();
     }
 }

@@ -26,6 +26,10 @@ public class JwtTokenProvider {
     }
 
     public String generateToken(Long userId, String email, UserRole role) {
+        return generateToken(userId, email, role, 0);
+    }
+
+    public String generateToken(Long userId, String email, UserRole role, Integer tokenVersion) {
         Date now = new Date();
         Date expiryDate = new Date(now.getTime() + jwtExpirationMs);
 
@@ -33,10 +37,24 @@ public class JwtTokenProvider {
                 .subject(email)
                 .claim("userId", userId)
                 .claim("role", role.name())
+                .claim("tokenVersion", tokenVersion != null ? tokenVersion : 0)
                 .issuedAt(now)
                 .expiration(expiryDate)
                 .signWith(key)
                 .compact();
+    }
+
+    public Integer getTokenVersionFromToken(String token) {
+        Claims claims = Jwts.parser()
+                .verifyWith(key)
+                .build()
+                .parseSignedClaims(token)
+                .getPayload();
+        Object tv = claims.get("tokenVersion");
+        if (tv instanceof Number) {
+            return ((Number) tv).intValue();
+        }
+        return 0;
     }
 
     public String getEmailFromToken(String token) {

@@ -14,5 +14,13 @@ public class StaffResponse {
     private String name;
     private StaffRole role;
     private String skill;
+    private String certifications;
+    private java.time.LocalDate certificationExpiry;
+    private Integer maxWeeklyHours;
+    private String shiftPattern;
+    private Integer weeklyAssignedMeetings;
+    private Double weeklyAssignedHours;
     private StaffAvailability availabilityStatus;
+    private Long userId;
+    private String userEmail;
 }

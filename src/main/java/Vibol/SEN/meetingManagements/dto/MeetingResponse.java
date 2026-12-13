@@ -24,6 +24,10 @@ public class MeetingResponse {
     private LocalDateTime updatedAt;
     private Boolean isCheckedIn;
     private LocalDateTime checkedInAt;
+    private Boolean isHybrid;
+    private String videoProvider;
+    private String meetingLink;
+    private Boolean isPrivate;
 
     private Long seriesId;
     private RecurrenceType recurrenceType;
