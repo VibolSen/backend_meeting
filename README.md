@@ -1,113 +1,89 @@
-# Meeting Management System (MMS) - Enterprise Backend API (v1.5.0)
+# Meeting Management System (MMS) — Enterprise Backend API (v1.5.0)
 
-A high-performance, centralized Spring Boot REST API service engineered to manage the entire lifecycle of enterprise corporate meetings: room reservations, automated double-booking prevention, equipment logistics, support personnel scheduling, multi-tier approvals, recurring meeting series, meeting minutes (MOM), personal action items, digital room signage kiosk integration, and multi-channel notification dispatching.
+A centralized **Spring Boot 4.2.0** REST API service engineered to manage the complete lifecycle of enterprise corporate meetings: real-time zero-conflict room scheduling, multi-tier boardroom approvals with audit history, smart slot finding, room waitlists, blackout dates, recurring meeting series, collaboration tools (templates, time-boxed agendas, live polls, feedback, chat, meeting minutes & unified tasks), equipment & catering operations, support staff shift/workload orchestration, digital signage room kiosks, interactive Telegram bot commands, calendar `.ics` sync, and enterprise governance & security controls.
 
 ---
 
-## 🔗 Frontend Companion Repository
+## 🔗 Companion Frontend Repository
 
-This backend service is paired with the companion Next.js web application located in:
-👉 **[`frontend_meeting/`](file:///d:/Project/Meeting%20Managements/frontend_meeting/README.md)**
+This backend API is paired with the Next.js web application:
 
-- **Framework**: Next.js 16 (App Router), React 19, Tailwind CSS v4, TypeScript
-- **URL**: `http://localhost:3000`
-- **Features**: Role-tailored workspaces for Admins, Organizers, and Employees, 6-step Booking Wizard, Master Timeline Gantt visualizer, and wall-mounted digital signage kiosks (`/room-display/[id]`).
+- **GitHub Repository**: 👉 **[VibolSen/frontend_meeting](https://github.com/VibolSen/frontend_meeting)**
+- **Local Workspace Path**: `../frontend_meeting`
+- **Stack**: Next.js 16 (App Router), React 19, TypeScript, Tailwind CSS v4, Framer Motion
+- **Default URL**: `http://localhost:3000`
+- **Highlights**: Role-governed workspaces (`ADMIN`, `ORGANIZER`, `EMPLOYEE`, `SUPPORT_STAFF`), Right-Side Slide-Over 4-Step Booking Drawer, Master Timeline Gantt view, Sticky Settings & Developer Hub, Bilingual English/Khmer UI, and wall-mounted Room Kiosks (`/room-display/[roomId]`).
 - **Quick Start**:
   ```bash
-  cd ../frontend_meeting
+  git clone https://github.com/VibolSen/frontend_meeting.git
+  cd frontend_meeting
   npm install
   npm run dev
   ```
 
 ---
 
-## 🚀 Key Features & Enterprise Capabilities
+## 🚀 Key Enterprise Capabilities
 
-### 1. Real-Time Zero-Conflict Engine
-- Validates room reservation intervals (`[startTime, endTime)`) against all existing active meetings.
-- Live room availability search with capacity, equipment, and equipment filters (`/api/rooms/available`).
-- Instant conflict diagnosis with actionable error feedback and next-available slot suggestions.
+### 1. Real-Time Zero-Conflict Engine & Smart Scheduling
+- Validates `[startTime, endTime)` intervals against active meetings, room maintenance status, and configured **Blackout Dates** (`/api/blackouts`).
+- **Find-a-Time Solver** (`/api/scheduling/find-a-time`) recommends optimal conflict-free slots and rooms based on attendee availability and capacity.
+- **Room Waitlist** (`/api/waitlist`) automatically promotes queued requests when an occupied room slot cancels.
+- **Booking Delegates** (`/api/delegates`) and **Multi-Site / WCAG 2.1 AA Accessibility** room attributes (`siteName`, `timezone`, `wheelchairAccessible`, `hearingLoop`, `brailleSignage`).
+- **Attendee Capacity Enforcement**: Prevents overbooking beyond physical room capacity.
 
-### 2. Intelligent Approval & Governance Workflow
-- **Standard Meetings** (Room capacity $< 20$): Auto-confirmed instantly for friction-free scheduling.
-- **Executive / Boardroom Meetings** (Room capacity $\ge 20$): Automatically routed to `PENDING` state awaiting Admin authorization (`PATCH /api/meetings/{id}/approve`).
+### 2. Multi-Tier Approvals, Recurring Series & Governance
+- **Dynamic Approval Threshold**: Standard rooms auto-confirm instantly; rooms meeting or exceeding the configured approval threshold route to `PENDING` for Admin review, with **spontaneous/last-minute auto-confirm** policy support.
+- **Approval History Audit**: Tracks every approver, decision (`APPROVED`, `REJECTED`), timestamp, and comment (`GET /api/meetings/{id}/approvals`).
+- **Recurring Meeting Engine**: Supports `DAILY`, `WEEKLY`, `BI_WEEKLY`, and `MONTHLY` series with pre-flight conflict preview (`POST /api/meetings/recurring/preview`) and optional conflict-skipping.
+- **Policy Rules Engine** (`/api/governance/policy-rules`) and runtime **System Settings** (`/api/system/settings`).
 
-### 3. Equipment & Material Inventory Allocation
-- Checks live quantity availability before confirming bookings.
-- Automatically decrements available stock upon meeting confirmation.
-- **Auto-Restoration Guarantee**: Automatically returns allocated equipment and catering items back to active inventory when meetings are cancelled or completed early.
+### 3. Collaboration, Minutes (MOM) & Unified Task Model
+- **Meeting Templates** (`/api/templates`), **Time-Boxed Agenda Builder** (`/api/meetings/{id}/agenda`), **Live Polls & Voting** (`/api/meetings/{id}/polls`), **Meeting Chat** (`/api/meetings/{id}/chat`), **Post-Meeting Feedback** (`/api/meetings/{id}/feedback`), **Minutes** (`/api/meetings/{id}/minutes`), and **Authenticated File Attachments** (`/api/meetings/{id}/attachments`).
+- **Unified Tasks & Action Items** (`/api/actions`): Supports `ACTION_ITEM`, `SETUP`, `TEARDOWN`, and `SUPPORT` task types with overdue tracking and recurring carry-over.
 
-### 4. Support Staff Scheduling & Roster Management
-- Allocates certified technicians, receptionists, and facilitators.
-- Queries concurrent personnel schedules to eliminate staff double-booking.
+### 4. Support Staff Portal, Operations & Facilities
+- **Dedicated `SUPPORT_STAFF` Role**: Personal assignment inbox (`/api/staff/me/assignments`), shift management (`/api/staff/shifts`), weekly workload metrics (`/api/staff/workload`), and balanced staff auto-recommendation (`/api/staff/recommended`).
+- **Operations Hub** (`/api/operations/*`): Vendor registry, catering orders, equipment check-out/return with overdue detection, and automated room housekeeping tasks.
+- **Material Auto-Restoration**: Automatically restores reserved inventory when meetings cancel or end early.
+- **Facility Room Issues** (`/api/rooms/{roomId}/issues`, `/api/issues`): High/Critical incidents automatically flag rooms `UNDER_MAINTENANCE` and dispatch facility alerts.
 
-### 5. Recurring Meeting Series Engine
-- Supports automated recurrence patterns: `DAILY`, `WEEKLY`, `BI_WEEKLY`, and `MONTHLY`.
-- **Pre-Flight Conflict Preview**: Evaluates all recurring occurrences in advance (`POST /api/meetings/recurring/preview`), identifying potential slot collisions before committing the series.
+### 5. Digital Signage Kiosks, Calendar Sync & Interactive Telegram Bot
+- **Room Display Kiosks**: Public live status endpoint (`GET /api/rooms/{id}/display-status`) plus dedicated `X-Kiosk-Token` header authorization for doorway tablet check-in, early end, ad-hoc booking, and issue reporting.
+- **Calendar Sync**: Personal iCalendar feed (`GET /api/calendar-sync/feed/{userId}.ics`) and external Google/Outlook connection tracking (`/api/calendar-sync/connections`).
+- **Multi-Channel Notifications** (`IN_APP`, `EMAIL`, `TELEGRAM`) with customizable templates, daily digests/escalations (`DailyDigestAndEscalationScheduler`), room auto-release (`MeetingAutoReleaseScheduler`), and interactive Telegram bot commands (`/book`, `/status`, `/rsvp`, `/cancel`, `/tasks`, `/help` via `/api/telegram/webhook`).
 
-### 6. Meeting Minutes (MOM) & Action Items Checklist
-- Complete official Meeting Minutes capture (`agenda`, `discussionSummary`, `decisionsMade`).
-- Granular action item assignment with due dates, assignees, and real-time status tracking (`PENDING`, `IN_PROGRESS`, `COMPLETED`, `CANCELLED`).
-
-### 7. Digital Signage Kiosk & Room Display Gateway
-- Dedicated display endpoints for wall-mounted tablet displays outside meeting rooms (`GET /api/rooms/{id}/display-status`).
-- Returns live countdown to the next meeting, current meeting title, host details, and occupancy state (`AVAILABLE`, `OCCUPIED`, `STARTING_SOON`).
-
-### 8. Facility Maintenance & Room Issue Incident Tracking
-- In-room hardware and facility reporting (`AUDIO_VISUAL`, `FURNITURE`, `AIR_CONDITIONING`, `NETWORK`, `CLEANLINESS`).
-- Incident status tracking (`REPORTED`, `UNDER_INSPECTION`, `RESOLVED`, `CANCELLED`) with priority levels (`LOW`, `MEDIUM`, `HIGH`, `CRITICAL`).
-
-### 9. Multi-Channel Notification Dispatcher
-- **Telegram Bot Integration**: Dispatches formatted Markdown reminders and lifecycle alerts to corporate channels and attendees via the Telegram Bot API (`RestClient`).
-- **Notification Templates**: Dynamic template engine with variable substitution (`{organizerName}`, `{roomName}`, `{startTime}`, etc.).
-- **SMTP Email Notifications**: HTML/Text corporate email notifications for meeting confirmation, updates, and cancellations.
-
-### 10. Automated Life-Cycle Background Scheduler
-- `MeetingAutoReleaseScheduler`: Automatically releases reserved rooms if organizers do not check in within the configured grace period, maximizing room availability.
-
-### 11. Comprehensive Facility Analytics & Heatmaps
-- Analytics engine calculating facility utilization rates, peak booking hours, department-level room consumption, and issue turnaround metrics.
+### 6. Enterprise Analytics, Events, Visitors, Security & Developer Platform
+- **Analytics** (`/api/analytics/*`): Utilization overview, room/department breakdowns, peak heatmaps, **Cost & Chargeback**, **Meeting Load**, **CSV Export**, and **Scheduled Reports**.
+- **Events & Visitor Management** (`/api/events`, `/api/visitors`): Multi-room event coordination, visitor passes with QR check-in/out, and live emergency headcount.
+- **Security & Privacy** (`/api/privacy/*`, `/api/audit-logs`): TOTP **2FA**, **SSO** provider configuration, **GDPR Personal Data Export**, automated **Data Retention Purge**, private/confidential meeting masking, JWT session revocation, and centralized PII masking (`telegramChatId`).
+- **Developer Platform** (`/api/developer/*`): Scoped API keys and outbound event webhooks.
 
 ---
 
 ## 🛠️ Technology Stack
 
-| Layer | Technology | Version / Specification | Rationale |
-| :--- | :--- | :--- | :--- |
-| **Language** | Java | JDK 25 | Latest enterprise Java runtime performance |
-| **Framework** | Spring Boot | 4.1.1 | Enterprise application framework |
-| **Security** | Spring Security & JWT | JWT Bearer Authentication | Role-based authorization (`ADMIN`, `ORGANIZER`, `EMPLOYEE`) |
-| **Persistence** | Spring Data JPA / Hibernate | 6.x | High-throughput ORM with optimized JPQL queries |
-| **Database** | MySQL | 8.0+ | Relational data integrity with foreign key constraints |
-| **Validation** | Jakarta Bean Validation | 3.0 | Strict payload schema enforcement |
-| **Utilities** | Project Lombok | Latest | Clean boilerplate reduction |
-| **HTTP Client** | Spring RestClient | Modern non-blocking API | Telegram Bot API dispatching |
-| **Monitoring** | Spring Boot Actuator | Integrated | Live health telemetry at `/actuator/health` |
+| Layer | Technology | Version / Specification |
+| :--- | :--- | :--- |
+| **Language** | Java | JDK 25 |
+| **Framework** | Spring Boot | 4.2.0 |
+| **Security** | Spring Security & JWT | Bearer JWT (`ADMIN`, `ORGANIZER`, `EMPLOYEE`, `SUPPORT_STAFF`) + `X-Kiosk-Token` |
+| **Persistence** | Spring Data JPA / Hibernate | Hibernate ORM 7.4.x (`40` JPA repositories) |
+| **Database** | MySQL | 8.0+ |
+| **Validation** | Jakarta Bean Validation | 3.0 |
+| **HTTP Client** | Spring `RestClient` | Telegram Bot API & webhook dispatch |
+| **Monitoring** | Spring Boot Actuator | `/actuator/health` |
+| **Testing** | JUnit 5 & Mockito | Unit & Spring Boot context integration tests |
 
 ---
 
-## 🗄️ Database Architecture (21 Core Entities)
+## 🗄️ Domain Model Overview (40 JPA Entities / Repositories)
 
-The system is structured around 21 normalized relational entities:
-
-1. **`departments`**: Corporate departments (`department_id`, `name`).
-2. **`users`**: System users (`user_id`, `name`, `email`, `role`, `department_id`, `status`, `booking_access_level`).
-3. **`rooms`**: Physical conference rooms (`room_id`, `name`, `location`, `capacity`, `status`).
-4. **`meetings`**: Core booking records (`meeting_id`, `title`, `purpose`, `organizer_id`, `room_id`, `start_time`, `end_time`, `status`).
-5. **`recurring_series`**: Recurring meeting parent series configuration.
-6. **`meeting_attendees`**: Participant RSVP junction (`meeting_id`, `user_id`, `response_status`).
-7. **`meeting_minutes`**: Formal records of meeting discussions and decisions.
-8. **`action_items`**: Trackable tasks linked to meetings and users (`due_date`, `status`, `assigned_to`).
-9. **`meeting_attachments`**: Shared meeting files, decks, and agendas (`file_name`, `file_url`, `file_size`).
-10. **`materials`**: Inventory items and equipment (`material_id`, `name`, `type`, `quantity_available`).
-11. **`meeting_materials`**: Allocated items junction (`meeting_id`, `material_id`, `quantity_requested`).
-12. **`staff`**: Operational staff roster (`staff_id`, `name`, `role`, `skill`, `availability_status`).
-13. **`meeting_staff`**: Allocated staff junction (`meeting_id`, `staff_id`, `assigned_role`).
-14. **`room_issues`**: Maintenance and incident reports (`room_id`, `category`, `priority`, `status`).
-15. **`notifications`**: User alert inbox (`recipient_id`, `type`, `message`, `status`).
-16. **`notification_templates`**: Customizable alert templates (`template_code`, `template_body`).
-17. **`system_settings`**: Dynamic runtime system governance key-value properties.
-18. **`audit_logs`**: Immutable audit logs of administrative actions.
+- **Identity & Organization**: `Department`, `User`, `BookingDelegate`, `SystemSetting`, `PolicyRule`, `AuditLog`
+- **Rooms, Scheduling & Approvals**: `Room`, `Meeting`, `RecurringSeries`, `MeetingAttendee`, `Approval`, `BlackoutDate`, `RoomWaitlist`, `RoomIssue`
+- **Collaboration & Tasks**: `MeetingTemplate`, `AgendaItem`, `MeetingPoll`, `MeetingPollOption`, `MeetingPollVote`, `MeetingChatMessage`, `MeetingFeedback`, `MeetingMinutes`, `MeetingAttachment`, `ActionItem`
+- **Logistics, Staff & Operations**: `Material`, `MeetingMaterial`, `Staff`, `MeetingStaff`, `StaffShift`, `Vendor`, `CateringOrder`, `EquipmentCheckout`, `HousekeepingTask`
+- **Notifications, Calendar & Enterprise**: `Notification`, `NotificationTemplate`, `CalendarConnection`, `ScheduledReport`, `EventGroup`, `VisitorPass`, `ApiKeyRecord`, `WebhookEndpoint`
 
 ---
 
@@ -115,180 +91,115 @@ The system is structured around 21 normalized relational entities:
 
 Base URL: `http://localhost:8080`
 
-### 1. Authentication & System Identity (`/api/auth`, `/api/system`)
+### 1. Auth & System (`/api/auth`, `/api/system`)
 | Method | Endpoint | Access | Description |
 | :--- | :--- | :--- | :--- |
-| `POST` | `/api/auth/login` | **Public** | Authenticate credentials and retrieve JWT bearer token |
-| `GET` | `/api/auth/me` | Authenticated | Retrieve authenticated user profile and permissions |
-| `POST` | `/api/auth/register` | Disabled | Public registration is disabled; accounts are provisioned by Admins |
-| `GET` | `/api/system/info` | **Public** | System version (`1.5.0`), environment, builder info, and uptime |
-| `GET` | `/api/system/settings` | **Public** | Public system configurations (booking windows, grace periods) |
-| `GET` | `/api/system/settings/all` | Admin Only | Full system governance settings |
-| `PUT` | `/api/system/settings/batch` | Admin Only | Batch update system settings |
+| `POST` | `/api/auth/login` | Public | Authenticate credentials and issue JWT |
+| `GET` | `/api/auth/me` | Authenticated | Current user profile & permissions |
+| `POST` | `/api/auth/revoke-sessions` | Authenticated | Invalidate other active JWT sessions |
+| `GET` | `/api/system/info` | Public | App version (`1.5.0`), environment & uptime |
+| `GET` | `/api/system/settings` | Public | Public booking policies & operating hours |
+| `GET` / `PUT` | `/api/system/settings/all`, `/batch` | Admin | Manage all runtime system settings |
 
-### 2. Meetings & Calendar Management (`/api/meetings`)
+### 2. Meetings, Approvals, Recurring & Collaboration (`/api/meetings`, `/api/actions`, `/api/templates`)
 | Method | Endpoint | Access | Description |
 | :--- | :--- | :--- | :--- |
-| `GET` | `/api/meetings` | Authenticated | Retrieve meetings with optional filters |
-| `GET` | `/api/meetings/{id}` | Authenticated | Get complete meeting details |
-| `POST` | `/api/meetings` | Authenticated | **Schedule Meeting**: Conflict validation, stock deduction, notifications |
-| `POST` | `/api/meetings/recurring/preview` | Authenticated | Preview recurring occurrences and check for collisions |
-| `POST` | `/api/meetings/recurring` | Authenticated | Create recurring meeting series |
-| `PUT` | `/api/meetings/{id}` | Organizer / Admin | Update meeting details with conflict re-validation |
-| `PATCH`| `/api/meetings/{id}/approve` | Admin Only | Approve large-room `PENDING` booking |
-| `PATCH`| `/api/meetings/{id}/cancel` | Organizer / Admin | Cancel meeting, **restores materials stock**, dispatches alerts |
-| `PATCH`| `/api/meetings/{id}/check-in` | Organizer / Admin | Check in to room |
-| `PATCH`| `/api/meetings/{id}/end-early` | Organizer / Admin | End meeting early, liberating the room for other bookings |
-| `PATCH`| `/api/meetings/{id}/attendee/{userId}/rsvp` | Attendee | Update participant RSVP (`ACCEPTED`, `DECLINED`) |
-| `GET` | `/api/meetings/{id}/minutes` | Authenticated | Retrieve formal meeting minutes |
-| `POST` | `/api/meetings/{id}/minutes` | Organizer / Admin | Save/publish meeting minutes |
-| `GET` | `/api/meetings/{id}/actions` | Authenticated | List action items assigned in this meeting |
-| `POST` | `/api/meetings/{id}/actions` | Organizer / Admin | Create and assign a new action item |
-| `GET` | `/api/meetings/{id}/attachments` | Authenticated | List attachments for meeting |
-| `POST` | `/api/meetings/{id}/attachments` | Organizer / Admin | Attach file/document to meeting |
+| `GET` / `POST` | `/api/meetings` | Authenticated | List or create meetings (with conflict & capacity checks) |
+| `PUT` / `PATCH` | `/api/meetings/{id}`, `/cancel`, `/check-in`, `/end-early` | Organizer / Admin / Kiosk | Lifecycle actions & stock restoration |
+| `PATCH` / `GET` | `/api/meetings/{id}/approve`, `/reject`, `/approvals` | Admin / Authenticated | Boardroom approval workflow & decision history |
+| `POST` / `GET` / `PATCH` | `/api/meetings/recurring/preview`, `/recurring`, `/recurring/{seriesId}/cancel` | Authenticated | Recurring series preview, creation & cancellation |
+| `PATCH` | `/api/meetings/{id}/attendee/{userId}/rsvp` | Attendee | Update RSVP (`ACCEPTED`, `DECLINED`) |
+| `GET` / `POST` | `/api/meetings/{id}/minutes`, `/attachments`, `/agenda`, `/polls`, `/feedback`, `/chat` | Authenticated | Full meeting collaboration suite |
+| `GET` / `POST` / `PATCH` / `DELETE` | `/api/actions/**`, `/api/meetings/{id}/actions` | Authenticated | Unified tasks (`ACTION_ITEM`, `SETUP`, `TEARDOWN`, `SUPPORT`) |
+| `GET` / `POST` / `DELETE` | `/api/templates` | Authenticated / Admin | Reusable meeting templates |
 
-### 3. Personal Action Items (`/api/actions`)
+### 3. Smart Scheduling & Calendar Sync (`/api/scheduling`, `/api/blackouts`, `/api/waitlist`, `/api/delegates`, `/api/calendar-sync`)
 | Method | Endpoint | Access | Description |
 | :--- | :--- | :--- | :--- |
-| `GET` | `/api/actions/user/{userId}` | Authenticated | Get all action items assigned to user |
-| `PATCH`| `/api/actions/{id}/status` | Assignee / Admin | Update item status (`IN_PROGRESS`, `COMPLETED`, `CANCELLED`) |
-| `DELETE`| `/api/actions/{id}` | Admin / Creator | Delete action item |
+| `POST` | `/api/scheduling/find-a-time` | Authenticated | Smart slot & room recommendation solver |
+| `GET` / `POST` / `DELETE` | `/api/blackouts` | Authenticated / Admin | Facility blackout dates |
+| `GET` / `POST` / `DELETE` | `/api/waitlist` | Authenticated | Room waitlist join & management |
+| `GET` / `POST` / `DELETE` | `/api/delegates` | Authenticated | Assistant booking delegation |
+| `GET` | `/api/calendar-sync/feed/{userId}.ics` | Public | Live iCalendar (`.ics`) feed |
+| `GET` / `POST` / `DELETE` | `/api/calendar-sync/connections` | Authenticated | Google / Outlook calendar sync links |
 
-### 4. Meeting Rooms & Kiosks (`/api/rooms`)
+### 4. Rooms, Kiosks, Issues, Logistics & Operations (`/api/rooms`, `/api/issues`, `/api/materials`, `/api/staff`, `/api/operations`)
 | Method | Endpoint | Access | Description |
 | :--- | :--- | :--- | :--- |
-| `GET` | `/api/rooms` | Authenticated | List all rooms |
-| `GET` | `/api/rooms/{id}` | Authenticated | Get room details |
-| `POST` | `/api/rooms` | Admin Only | Create new meeting room |
-| `PUT` | `/api/rooms/{id}` | Admin Only | Update room details |
-| `DELETE`| `/api/rooms/{id}` | Admin Only | Remove meeting room |
-| `GET` | `/api/rooms/{id}/display-status` | **Public** | **Signage Kiosk**: Live room occupancy & countdown |
-| `GET` | `/api/rooms/{id}/availability` | Authenticated | Real-time interval conflict verification |
-| `GET` | `/api/rooms/available` | Authenticated | Query rooms available for time window |
-| `POST` | `/api/rooms/{id}/issues` | Authenticated | Report an equipment or facility issue in room |
+| `GET` / `POST` / `PUT` / `DELETE` | `/api/rooms`, `/api/rooms/{id}/availability`, `/api/rooms/available` | Authenticated / Admin | Room directory & real-time availability |
+| `GET` | `/api/rooms/{id}/display-status` | Public | Wall-mounted room kiosk status & countdown |
+| `POST` / `GET` / `PATCH` | `/api/rooms/{roomId}/issues`, `/api/issues`, `/api/issues/{id}/status` | Authenticated / Kiosk / Admin | Facility issue reporting & resolution |
+| `GET` / `POST` / `PUT` / `DELETE` | `/api/materials`, `/api/staff`, `/api/staff/available` | Authenticated / Admin | Equipment inventory & support staff roster |
+| `GET` / `POST` / `DELETE` | `/api/staff/me/assignments`, `/workload`, `/recommended`, `/shifts` | Support Staff / Authenticated | Support portal, shifts & workload balancing |
+| `GET` / `POST` / `PUT` / `DELETE` | `/api/operations/vendors`, `/checkouts`, `/catering`, `/housekeeping` | Authenticated / Admin | Vendors, equipment checkout, catering & housekeeping |
 
-### 5. Facility Incident Tracking (`/api/issues`)
-| Method | Endpoint | Access | Description |
-| :--- | :--- | :--- | :--- |
-| `GET` | `/api/issues` | Authenticated | List all room issues |
-| `GET` | `/api/issues/{id}` | Authenticated | Get issue details |
-| `PUT` | `/api/issues/{id}` | Admin / Tech | Update issue resolution notes |
-| `PATCH`| `/api/issues/{id}/status` | Admin Only | Update status (`UNDER_INSPECTION`, `RESOLVED`, `CANCELLED`) |
-
-### 6. Materials & Equipment Logistics (`/api/materials`)
-| Method | Endpoint | Access | Description |
-| :--- | :--- | :--- | :--- |
-| `GET` | `/api/materials` | Authenticated | List all equipment & material inventory |
-| `POST` | `/api/materials` | Admin Only | Add new inventory item |
-| `PUT` | `/api/materials/{id}` | Admin Only | Update stock quantities |
-| `DELETE`| `/api/materials/{id}` | Admin Only | Delete inventory item |
-
-### 7. Support Staff Roster (`/api/staff`)
-| Method | Endpoint | Access | Description |
-| :--- | :--- | :--- | :--- |
-| `GET` | `/api/staff` | Authenticated | List all support personnel |
-| `GET` | `/api/staff/available` | Authenticated | Query staff free during specific time slot |
-| `POST` | `/api/staff` | Admin Only | Register support staff member |
-| `PUT` | `/api/staff/{id}` | Admin Only | Update staff profile |
-| `DELETE`| `/api/staff/{id}` | Admin Only | Remove support staff member |
-
-### 8. User Management & Departments (`/api/users`, `/api/departments`)
-| Method | Endpoint | Access | Description |
-| :--- | :--- | :--- | :--- |
-| `GET` | `/api/users` | Authenticated | List all users |
-| `POST` | `/api/users` | Admin Only | Provision corporate staff account |
-| `PUT` | `/api/users/{id}` | Admin Only | Update user profile |
-| `PATCH`| `/api/users/{id}/status` | Admin Only | Toggle user status (`ACTIVE`, `SUSPENDED`) |
-| `PATCH`| `/api/users/{id}/booking-access` | Admin Only | Set booking access level (`FULL_ACCESS`, `VIEW_ONLY`) |
-| `GET` | `/api/departments` | Authenticated | List all departments |
-| `POST` | `/api/departments` | Admin Only | Create department |
-
-### 9. Telegram Bot Integration (`/api/telegram`)
-| Method | Endpoint | Access | Description |
-| :--- | :--- | :--- | :--- |
-| `GET` | `/api/telegram/status` | Authenticated | Check Telegram bot configuration and connectivity |
-| `POST` | `/api/telegram/test` | Admin Only | Dispatch test notification to target Chat ID |
-| `GET` | `/api/telegram/templates` | Admin Only | List all notification templates |
-| `PUT` | `/api/telegram/templates/{code}` | Admin Only | Update notification template text |
-
-### 10. Facility Analytics (`/api/analytics`)
-| Method | Endpoint | Access | Description |
-| :--- | :--- | :--- | :--- |
-| `GET` | `/api/analytics/summary` | Admin Only | Overall utilization, total booking hours, and capacity statistics |
-| `GET` | `/api/analytics/rooms` | Admin Only | Per-room utilization rates |
-| `GET` | `/api/analytics/departments` | Admin Only | Department usage distribution |
-| `GET` | `/api/analytics/heatmap` | Admin Only | Peak booking hour heatmap matrix |
+### 5. Users, Notifications, Telegram, Analytics, Governance, Privacy, Events & Developer
+| Domain | Base Path | Key Capabilities |
+| :--- | :--- | :--- |
+| **Users & Departments** | `/api/users`, `/api/departments` | User provisioning, roles, `FULL_ACCESS`/`VIEW_ONLY`, department quotas |
+| **Notifications** | `/api/notifications` | In-app inbox, channel tracking (`IN_APP`/`EMAIL`/`TELEGRAM`), read status |
+| **Telegram Bot** | `/api/telegram` | Status, Admin config, templates, test alerts, interactive `/webhook` |
+| **Analytics & Audit** | `/api/analytics`, `/api/audit-logs` | Overview, heatmaps, cost/chargeback, meeting load, scheduled reports, CSV exports |
+| **Governance & Privacy** | `/api/governance/policy-rules`, `/api/privacy` | Policy rule toggles, TOTP 2FA, SSO config, GDPR data export, retention purge |
+| **Events, Visitors & Dev** | `/api/events`, `/api/visitors`, `/api/developer` | Multi-room events, visitor passes & emergency headcount, API keys & webhooks |
 
 ---
 
 ## ⚙️ Configuration & Environment Variables
 
-Configuration is managed via `src/main/resources/application.properties` with environment variable overrides:
+Base configuration lives in `src/main/resources/application.properties` and automatically imports optional local overrides from `application-local.properties` (git-ignored):
 
 ```properties
-spring.application.name=meetingManagements
 server.port=8080
 
-# Database Configuration
+# Database
 spring.datasource.url=jdbc:mysql://localhost:3306/meetingmanagements?createDatabaseIfNotExist=true&useSSL=false&serverTimezone=UTC&allowPublicKeyRetrieval=true
-spring.datasource.username=root
+spring.datasource.username=${DB_USERNAME:root}
 spring.datasource.password=${DB_PASSWORD:your_db_password}
-spring.datasource.driver-class-name=com.mysql.cj.jdbc.Driver
-
-# JPA & Hibernate
-spring.jpa.hibernate.ddl-auto=update
-spring.jpa.show-sql=true
-spring.jpa.properties.hibernate.format_sql=true
-spring.jpa.open-in-view=false
 
 # JWT Security
-jwt.secret=${JWT_SECRET:9a7c3b2e5f8a1d4c7b0e3f6a9c2d5e8b1a4f7c0d3e6a9b2c5d8e1f4a7b0c3d6e}
-jwt.expiration-ms=86400000
+jwt.secret=${JWT_SECRET:replace_with_a_strong_64_char_secret}
+jwt.expiration-ms=${JWT_EXPIRATION_MS:86400000}
 
-# Application Metadata
-info.app.name=Meeting Management System
-info.app.version=1.5.0
-info.app.builder=Vibol SEN
-info.app.environment=production
+# CORS & Uploads
+app.cors.allowed-origins=${CORS_ALLOWED_ORIGINS:http://localhost:3000,http://127.0.0.1:3000}
+app.upload.dir=${UPLOAD_DIR:uploads}
 
-# Telegram Bot Multi-Channel Alert Configuration
+# Kiosk Gateway Token
+app.kiosk.token=${KIOSK_TOKEN:mms-kiosk-local-token}
+
+# Telegram & Mail (Optional)
 telegram.bot.enabled=${TELEGRAM_BOT_ENABLED:true}
 telegram.bot.token=${TELEGRAM_BOT_TOKEN:}
 telegram.bot.username=${TELEGRAM_BOT_USERNAME:MMS_Meeting_Alert_Bot}
-telegram.bot.default-chat-id=${TELEGRAM_DEFAULT_CHAT_ID:1035574371}
-telegram.reminder.default-minutes=10
-
-# Mail SMTP Configuration
+telegram.bot.default-chat-id=${TELEGRAM_DEFAULT_CHAT_ID:}
 mail.enabled=${MAIL_ENABLED:false}
-mail.from=noreply@meetinghub.internal
-spring.mail.host=smtp.gmail.com
-spring.mail.port=587
-spring.mail.properties.mail.smtp.auth=true
-spring.mail.properties.mail.smtp.starttls.enable=true
 ```
 
-> **Security Note:** Never commit raw API tokens or credentials into source control. Store local overrides in `application-local.properties` (which is included in `.gitignore`) or set system environment variables (`TELEGRAM_BOT_TOKEN`, `DB_PASSWORD`).
+> **Security Note:** Store production or personal credentials in environment variables or a git-ignored `src/main/resources/application-local.properties` file rather than committing secrets to version control.
 
 ---
 
-## 🔨 Build & Run Instructions
+## 🔨 Build, Test & Run
 
 ### Prerequisites
-- **JDK 25** installed and set in `JAVA_HOME`.
-- **MySQL 8.0+** running locally on port `3306`.
+- **JDK 25** (`JAVA_HOME` configured)
+- **MySQL 8.0+** running on port `3306`
 
-### Running the Application
-From the `backend_meeting` directory:
-
+### Commands
 ```powershell
-# Windows
+# Run clean compilation and test suite
+.\mvnw.cmd clean test
+
+# Start the backend server (Windows)
 .\mvnw.cmd spring-boot:run
 
 # Linux / macOS
 ./mvnw spring-boot:run
 ```
 
-Once started:
+Once running:
 - API Root: `http://localhost:8080`
 - System Info: `http://localhost:8080/api/system/info`
 - Health Check: `http://localhost:8080/actuator/health`
+- Frontend App: `http://localhost:3000` (see **[VibolSen/frontend_meeting](https://github.com/VibolSen/frontend_meeting)**)
