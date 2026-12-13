@@ -4,12 +4,13 @@ A centralized **Spring Boot 4.2.0** REST API service engineered to manage the co
 
 ---
 
-## 🔗 Companion Frontend Repository
+## 🔗 Companion Frontend Repository & Guides
 
 This backend API is paired with the Next.js web application:
 
-- **GitHub Repository**: 👉 **[VibolSen/frontend_meeting](https://github.com/VibolSen/frontend_meeting)**
-- **Local Workspace Path**: `../frontend_meeting`
+- **Frontend Repository**: 👉 **[VibolSen/frontend_meeting](https://github.com/VibolSen/frontend_meeting)** (Local: `../frontend_meeting`)
+- **Backend Admin, Security & Deployment Guide**: 👉 **[`docs/ADMIN_AND_API_GUIDE.md`](./docs/ADMIN_AND_API_GUIDE.md)**
+- **End-User Guide (Frontend)**: 👉 **[`docs/USER_GUIDE.md`](https://github.com/VibolSen/frontend_meeting/blob/master/docs/USER_GUIDE.md)**
 - **Stack**: Next.js 16 (App Router), React 19, TypeScript, Tailwind CSS v4, Framer Motion
 - **Default URL**: `http://localhost:3000`
 - **Highlights**: Role-governed workspaces (`ADMIN`, `ORGANIZER`, `EMPLOYEE`, `SUPPORT_STAFF`), Right-Side Slide-Over 4-Step Booking Drawer, Master Timeline Gantt view, Sticky Settings & Developer Hub, Bilingual English/Khmer UI, and wall-mounted Room Kiosks (`/room-display/[roomId]`).
